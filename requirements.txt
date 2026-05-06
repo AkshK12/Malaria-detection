@@ -1,0 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch
+torchvision
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+grad-cam>=1.5.0
+pillow>=10.0.0
+numpy>=1.24.0
+opencv-python-headless>=4.8.0
