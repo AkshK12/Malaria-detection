@@ -1,5 +1,5 @@
 [project]
-name = "malarianet"
+name = "malariavision"
 version = "1.0.0"
 description = "Malaria detection from red blood cell images using CNN (MobileNetV2)"
 readme = "README.md"
