@@ -1,0 +1,316 @@
+{%- set bc = R.classical.test|sort(attribute='accuracy', reverse=true)|first -%}
+{%- set P = R.patient.test -%}
+{%- set sens = R.sensitivity if R.sensitivity else R.Parasitized_r -%}
+{%- set spec = R.specificity if R.specificity else R.Uninfected_r -%}
+{%- set gap = (R.acc - P.accuracy) * 100 -%}
+{%- set lr = (R.classical.test|selectattr('model','equalto','Logistic Regression')|list)[0] -%}
+{%- set knn = (R.classical.test|selectattr('model','equalto','KNN (k=7)')|list)[0] -%}
+{%- set rf = (R.classical.test|selectattr('model','equalto','Random Forest')|list)[0] -%}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>MalariaVision — Project Report</title>
+<style>
+@page { size: Letter; margin: 0.95in 1in 0.9in 1in;
+  @bottom-center { content: counter(page); font-family: "Times New Roman", serif; font-size: 10pt; color: #475569; } }
+@page :first { @bottom-center { content: none; } }
+* { box-sizing: border-box; }
+body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; line-height: 1.42; color: #1e293b; margin: 0; }
+p { margin: 0 0 8pt; text-align: justify; }
+.cover { height: 9.1in; text-align: center; padding-top: 0.35in; page-break-after: always; }
+.cover img { width: 58px; margin-bottom: 34pt; }
+.cover .t { font-size: 20pt; font-weight: bold; color: #0f172a; line-height: 1.3; margin: 0 0.2in 14pt; }
+.cover .c { font-size: 11pt; font-weight: bold; color: #1e3a8a; letter-spacing: .5px; margin-bottom: 52pt; }
+.cover .lab { font-weight: bold; margin-bottom: 6pt; }
+.cover .nm { font-weight: bold; margin-bottom: 1pt; }
+.cover .rl { color: #475569; font-size: 10.5pt; margin-bottom: 8pt; }
+.cover .gap { height: 34pt; }
+.cover .dept { color: #475569; font-size: 10.5pt; margin: 40pt 0 4pt; }
+.cover .inst { font-weight: bold; line-height: 1.35; }
+.toc { page-break-after: always; }
+.toc h1 { font-size: 16pt; margin: 0 0 14pt; color: #0f172a; }
+.toc .row { display: flex; align-items: baseline; font-size: 11pt; margin: 3.5pt 0; }
+.toc .row.l1 { font-weight: bold; margin-top: 9pt; }
+.toc .row.l2 { padding-left: 18pt; }
+.toc .row .dots { flex: 1; border-bottom: 1.2px dotted #64748b; margin: 0 5pt; transform: translateY(-3pt); }
+.title { font-size: 16.4pt; font-weight: bold; color: #0f172a; line-height: 1.3; margin: 0 0 6pt; }
+.subtitle { font-style: italic; color: #475569; font-size: 11.1pt; margin-bottom: 12pt; }
+table.info { width: 100%; border-collapse: collapse; font-size: 9.4pt; margin-bottom: 18pt; }
+table.info td { border: 1px solid #cbd5e1; padding: 5pt 7pt; vertical-align: top; }
+table.info td:first-child { width: 31%; font-weight: bold; background: #f1f5f9; }
+h2 { font-size: 14.5pt; color: #0f172a; margin: 18pt 0 8pt; page-break-after: avoid; }
+h3 { font-size: 12.4pt; color: #1e3a8a; margin: 13pt 0 6pt; page-break-after: avoid; }
+ul, ol { margin: 0 0 8pt; padding-left: 22pt; } li { margin-bottom: 3pt; text-align: justify; }
+figure { margin: 10pt 0 12pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-style: italic; color: #475569; font-size: 10pt; margin-top: 5pt; text-align: center; padding: 0 0.3in; }
+table.data { border-collapse: collapse; margin: 6pt auto 6pt; font-size: 10pt; page-break-inside: avoid; }
+table.data th, table.data td { border: 1px solid #94a3b8; padding: 4pt 8pt; text-align: center; }
+table.data th { background: #1e3a8a; color: #fff; font-weight: bold; }
+table.data td:first-child { text-align: left; }
+table.data tr.hl td { background: #eff6ff; font-weight: bold; }
+.tcap { font-style: italic; color: #475569; font-size: 10pt; text-align: center; margin-bottom: 12pt; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9.8pt; background: #f1f5f9; padding: 0 2pt; }
+.eq { text-align: center; font-style: italic; margin: 4pt 0 8pt; }
+.pb { page-break-before: always; }
+.refs li { font-size: 10.5pt; margin-bottom: 5pt; text-align: left; }
+.pipe { display: flex; gap: 5pt; align-items: stretch; margin: 8pt 0 4pt; font-size: 9pt; }
+.pipe div { flex: 1; border: 1.2px solid #1e3a8a; border-radius: 4pt; padding: 5pt; text-align: center; background: #f8fafc; }
+.pipe div b { display: block; color: #1e3a8a; font-size: 9.5pt; margin-bottom: 2pt; }
+.pipe span { align-self: center; color: #1e3a8a; font-weight: bold; }
+</style></head><body>
+
+<!-- ============================ COVER ============================ -->
+<div class="cover">
+  <img src="{{ asset }}/tiet_logo.png" alt="">
+  <div class="t">MalariaVision: Automated Malaria Detection from<br>Red Blood Cell Images using Transfer Learning,<br>Explainable AI and a Classical-ML Baseline</div>
+  <div class="c">{{ course }}</div>
+  <div class="lab">Submitted By:</div>
+  {% for a in authors %}<div class="nm">{{ a.name }}</div><div class="rl">({{ a.roll }})</div>{% endfor %}
+  <div class="rl" style="color:#1e293b">{{ batch }}</div>
+  <div class="gap"></div>
+  <div class="lab">Submitted to : {% if faculty %}{{ faculty }}{% else %}<span style="display:inline-block;width:2.2in;border-bottom:1px solid #1e293b;"></span>{% endif %}</div>
+  <div class="dept">CSE DEPARTMENT {{ session }}</div>
+  <div class="inst">Thapar Institute of Engineering and Technology<br>Patiala, Punjab - 147004<br>India</div>
+</div>
+
+<!-- ============================ TOC ============================ -->
+{% set toc = [
+ ('s1','1. Introduction',1), ('s11','1.1 Malaria: A Persistent Global Health Burden',2), ('s12','1.2 Microscopic Diagnosis and its Bottlenecks',2),
+ ('s13','1.3 Why Machine Learning?',2), ('s14','1.4 The Benchmark Dataset',2), ('s15','1.5 Project Scope and Objectives',2),
+ ('s2','2. Methodology',1), ('s21','2.1 Exploratory Data Analysis',2), ('s22','2.2 Preprocessing and Data Augmentation',2),
+ ('s23','2.3 Data Splitting Strategies',2), ('s24','2.4 Model Architecture: MobileNetV2 with a Custom Head',2),
+ ('s25','2.5 Two-Phase Transfer Learning',2), ('s26','2.6 Evaluation Metrics',2), ('s27','2.7 Explainability with Grad-CAM',2),
+ ('s28','2.8 Classical Machine Learning Baseline',2), ('s29','2.9 Model Optimisation: Dynamic Quantization',2),
+ ('s210','2.10 Deployment as a Web Application',2),
+ ('s3','3. Results and Discussions',1), ('s31','3.1 Training Dynamics (Figure 3)',2), ('s32','3.2 Test-Set Performance of the CNN',2),
+ ('s33','3.3 Confusion Matrix and Clinical Error Analysis (Figure 4)',2), ('s34','3.4 ROC Analysis (Figure 6)',2),
+ ('s35','3.5 Grad-CAM Interpretability (Figure 7)',2), ('s36','3.6 Classical ML vs. Deep Learning (Figures 8 & 9)',2),
+ ('s37','3.7 Data-Leakage Check: Patient-Level Split (Figure 10)',2), ('s38','3.8 Quantization Trade-off',2),
+ ('s39','3.9 Deployed System (Figure 11)',2), ('s310','3.10 Master Benchmark Summary Table',2),
+ ('s4','4. Conclusion',1), ('s5','References',1)] %}
+<div class="toc">
+  <h1>Table of Contents</h1>
+  {% for id, label, lvl in toc %}
+  <div class="row l{{ lvl }}"><span>{{ label }}</span><span class="dots"></span><span>{{ pages.get(id, '') }}</span></div>
+  {% endfor %}
+</div>
+
+<!-- ============================ TITLE BLOCK ============================ -->
+<div class="title">MalariaVision: Automated Malaria Detection from Red Blood Cell Images using Transfer Learning</div>
+<div class="subtitle">A MobileNetV2 Transfer-Learning Pipeline with Grad-CAM Explainability, a Classical-ML Baseline,<br>a Patient-Level Leakage Check and a Deployed FastAPI Web Application</div>
+<table class="info">
+<tr><td>Dataset Source:</td><td>NIH / U.S. National Library of Medicine — “Cell Images for Detecting Malaria” (via Kaggle), thin-smear images from Chittagong Medical College Hospital, Bangladesh</td></tr>
+<tr><td>Images and Classes:</td><td>{{ R.n_total|comma }} segmented red-blood-cell images; 2 balanced classes — Parasitized ({{ R.n_para|comma }}) and Uninfected ({{ R.n_uninf|comma }})</td></tr>
+<tr><td>Learning Paradigm:</td><td>Supervised binary image classification — transfer learning (CNN) and classical ML on hand-crafted features</td></tr>
+<tr><td>Core Models:</td><td>MobileNetV2 (ImageNet pre-trained) with a 3-layer head; Logistic Regression, KNN, SVM (RBF) and Random Forest on HSV + HOG features with PCA</td></tr>
+<tr><td>Headline Result:</td><td>{{ R.acc|pct }} test accuracy, ROC-AUC {{ R.auc|f4 }} (random split); {{ P.accuracy|pct }} accuracy on completely unseen patients</td></tr>
+<tr><td>Tools:</td><td>Python, PyTorch, torchvision, scikit-learn, OpenCV, pytorch-grad-cam, FastAPI, Jupyter, uv</td></tr>
+</table>
+
+<h2 id="s1">1. Introduction</h2>
+<h3 id="s11">1.1 Malaria: A Persistent Global Health Burden</h3>
+<p>Malaria is a life-threatening parasitic disease caused by protozoa of the genus <i>Plasmodium</i> and transmitted to humans through the bites of infected female <i>Anopheles</i> mosquitoes. Despite decades of control programmes, the World Health Organization estimated roughly 249 million cases and 608,000 deaths worldwide in 2022, the large majority in sub-Saharan Africa and most of them children under five. Malaria is curable, but only if it is diagnosed quickly: <i>P. falciparum</i> infections can progress to severe malaria within 24 hours, so every hour between a patient arriving at a clinic and a confirmed diagnosis matters.</p>
+<p>Once inside the bloodstream the parasite invades red blood cells (RBCs), where it grows through ring, trophozoite and schizont stages before the cell bursts and releases new parasites. This intracellular life cycle is exactly what makes malaria visible under a microscope — and what our model learns to recognise.</p>
+
+<h3 id="s12">1.2 Microscopic Diagnosis and its Bottlenecks</h3>
+<p>The gold standard for diagnosis is light microscopy of Giemsa-stained blood smears. Giemsa stains the parasite’s chromatin a dark purple, so an infected red blood cell shows one or more dark inclusions against an otherwise pale pink cytoplasm. A trained microscopist examines a thin smear under oil immersion and counts infected cells among thousands of normal ones.</p>
+<p>This process has well-known weaknesses:</p>
+<ul>
+<li><b>Expertise:</b> reliable reading requires a skilled technician, who is often unavailable in the rural, resource-limited settings where malaria is most common.</li>
+<li><b>Throughput and fatigue:</b> examining 100 high-power fields takes 15–30 minutes per slide; accuracy drops as the examiner tires during high-volume outbreaks.</li>
+<li><b>Inter-observer variability:</b> two experts can disagree on low-parasitaemia slides, staining artefacts, or platelets that overlap a cell.</li>
+</ul>
+
+<h3 id="s13">1.3 Why Machine Learning?</h3>
+<p>Classifying a single segmented cell as infected or healthy is a well-posed supervised learning problem: the input is an image, the output is one of two labels, and labelled examples are available. Convolutional Neural Networks (CNNs) learn the relevant visual features — colour, texture and the shape of inclusions — directly from pixels, instead of relying on hand-designed rules. A CNN screening tool can process thousands of cells per minute without fatigue and flag suspicious cells for a human to confirm, turning the microscopist into a reviewer rather than a searcher.</p>
+<p>For such a tool to be trusted in a medical setting it must be (i) accurate, especially at not missing infected cells; (ii) explainable, so that a clinician can see <i>why</i> a cell was flagged; (iii) honestly evaluated, so reported accuracy reflects performance on new patients; and (iv) lightweight enough to run on modest hardware. This project addresses all four.</p>
+
+<h3 id="s14">1.4 The Benchmark Dataset</h3>
+<p>We use the public malaria cell-image dataset released by the Lister Hill National Center for Biomedical Communications (NIH / U.S. National Library of Medicine) and mirrored on Kaggle. Thin blood smears from <i>P. falciparum</i>-infected patients and healthy controls were photographed at Chittagong Medical College Hospital, Bangladesh, and individual red blood cells were segmented automatically and labelled by an expert slide reader. The resulting {{ R.n_total|comma }} RGB images are perfectly balanced ({{ R.n_para|comma }} Parasitized, {{ R.n_uninf|comma }} Uninfected). Each filename carries a patient/slide prefix (e.g. <code>C39P4thinF_…</code>), which we exploit in Section 2.3 to build a leakage-free evaluation.</p>
+<figure><img src="{{ fig }}/sample_cells.png" style="width:96%"><figcaption>Figure 1: Random samples from each class with their original pixel sizes. Parasitized cells (top) show dark purple Giemsa-stained parasite inclusions; uninfected cells (bottom) have uniform cytoplasm.</figcaption></figure>
+
+<h3 id="s15">1.5 Project Scope and Objectives</h3>
+<ol>
+<li>Perform exploratory data analysis to understand class balance, colour distributions and image-size variation.</li>
+<li>Build an accurate, lightweight CNN classifier using transfer learning from ImageNet with MobileNetV2.</li>
+<li>Evaluate it rigorously with accuracy, precision, recall, F1, sensitivity, specificity, the confusion matrix and ROC-AUC.</li>
+<li>Explain individual predictions using Grad-CAM heat-maps.</li>
+<li>Compare against a classical machine-learning baseline (colour histograms + HOG, PCA, LR / KNN / SVM / RF, cross-validation and grid search) to justify the use of deep learning.</li>
+<li>Test for data leakage by re-training with a patient-level split.</li>
+<li>Study model compression via dynamic quantization, and deploy the final model as a web application.</li>
+</ol>
+
+<h2 id="s2" class="pb">2. Methodology</h2>
+<div class="pipe">
+<div><b>Data</b>27,558 cell images</div><span>→</span>
+<div><b>EDA</b>balance, colour, sizes</div><span>→</span>
+<div><b>Preprocess</b>resize, normalise, augment</div><span>→</span>
+<div><b>Split</b>random &amp; patient-level</div><span>→</span>
+<div><b>Train</b>MobileNetV2, 2 phases</div><span>→</span>
+<div><b>Evaluate</b>metrics, ROC, Grad-CAM</div><span>→</span>
+<div><b>Deploy</b>FastAPI + web UI</div>
+</div>
+<p class="tcap">Figure 2: End-to-end pipeline of the MalariaVision project.</p>
+
+<h3 id="s21">2.1 Exploratory Data Analysis</h3>
+<p>All images were scanned to verify labels and file integrity. The two classes contain exactly {{ R.n_para|comma }} images each (ratio 1.000), so plain accuracy is a meaningful headline metric and no resampling or class weighting is needed. Image sizes vary widely — {{ R.unique_sizes|comma }} distinct sizes, widths from {{ R.width_min }} to {{ R.width_max }} px (mean {{ R.width_mean }} px) and heights from {{ R.height_min }} to {{ R.height_max }} px (mean {{ R.height_mean }} px) — because each image is a tight crop around one segmented cell. Per-channel RGB intensity histograms overlap heavily between the classes, showing that a simple colour threshold cannot separate them; the model must learn <i>where</i> the dark pixels are, not just how many there are.</p>
+
+<h3 id="s22">2.2 Preprocessing and Data Augmentation</h3>
+<ul>
+<li><b>Resize to 224×224:</b> MobileNetV2 was pre-trained at this resolution, so its filters operate at the scale they were trained for. Since the average cell is only about {{ R.width_mean }} px wide, most images are up-sampled.</li>
+<li><b>ImageNet normalisation:</b> each channel is standardised with the ImageNet mean (0.485, 0.456, 0.406) and standard deviation (0.229, 0.224, 0.225), matching the statistics the pre-trained weights expect.</li>
+<li><b>Augmentation (training only):</b> random horizontal and vertical flips, random rotation of ±15° and mild colour jitter (brightness and contrast ±15%, saturation ±10%). A cell has no natural “up”, so flips and rotations create label-preserving variety; colour jitter simulates differences in staining and illumination between slides. Validation and test images are never augmented, so reported metrics remain unbiased.</li>
+</ul>
+
+<h3 id="s23">2.3 Data Splitting Strategies</h3>
+<p><b>Random stratified split (main experiment).</b> Images were split 70% / 15% / 15% into training ({{ R.n_train|comma }}), validation ({{ R.n_val|comma }}) and test ({{ R.n_test|comma }}) sets with <code>train_test_split(..., stratify=labels, random_state=42)</code>, preserving the 50/50 class ratio in every split. The validation set selects the best epoch; the test set is touched only once, for the final evaluation.</p>
+<p><b>Patient-level split (leakage check).</b> Cells cut from the same patient’s slide share staining colour, illumination and parasite morphology. A random split therefore places near-identical “siblings” of a test cell in the training set, which can inflate test accuracy — a form of <i>data leakage</i>. To measure this effect we extracted the patient/slide identifier from every filename ({{ R.patient.split.train.patients + R.patient.split.val.patients + R.patient.split.test.patients }} groups) and used <code>StratifiedGroupKFold</code> to assign each group entirely to one split: training {{ R.patient.split.train.images|comma }} images / {{ R.patient.split.train.patients }} groups, validation {{ R.patient.split.val.images|comma }} / {{ R.patient.split.val.patients }}, test {{ R.patient.split.test.images|comma }} / {{ R.patient.split.test.patients }}, with zero groups shared between training and test.</p>
+
+<h3 id="s24">2.4 Model Architecture: MobileNetV2 with a Custom Head</h3>
+<p>MobileNetV2 is a compact CNN designed for mobile devices. Its building block, the <i>inverted residual with linear bottleneck</i>, expands a thin feature map with a 1×1 convolution, filters it with a cheap 3×3 <i>depthwise</i> convolution (one filter per channel) and projects it back down with another 1×1 convolution. Depthwise-separable convolutions need roughly 8–9× fewer multiply-adds than standard convolutions, which is why the whole network has only about {{ (R.total_params/1e6)|round(1) }} million parameters, compared with about 25 million for ResNet-50.</p>
+<p>The original 1000-class ImageNet classifier was replaced by a task-specific head operating on the 1280-dimensional pooled feature vector:</p>
+<p class="eq">1280 → Linear(512) → ReLU → Dropout(0.5) → Linear(256) → ReLU → Dropout(0.3) → Linear(2)</p>
+<p>The head contributes {{ R.head_params|comma }} trainable parameters. Dropout randomly zeroes activations during training, discouraging the head from relying on any single feature and reducing overfitting. The two output logits are converted to class probabilities by the softmax function.</p>
+
+<h3 id="s25">2.5 Two-Phase Transfer Learning</h3>
+<table class="data">
+<tr><th>Phase</th><th>Trainable layers</th><th>Trainable params</th><th>Optimiser / LR</th><th>Epochs</th></tr>
+<tr><td>1 — Feature extraction</td><td>Classifier head only (backbone frozen)</td><td>{{ R.head_params|comma }}</td><td>Adam, 1e-3, weight decay 1e-4</td><td>8</td></tr>
+<tr><td>2 — Fine-tuning</td><td>Last 5 backbone blocks + head</td><td>{{ R.phase2_params|comma }}</td><td>Adam, 5e-5, ReduceLROnPlateau</td><td>7</td></tr>
+</table>
+<p class="tcap">Table 1: Training configuration.</p>
+<p>In Phase 1 the pre-trained backbone acts as a fixed feature extractor while the randomly-initialised head learns to map ImageNet features to the two classes. Training the head first prevents its large, random early gradients from damaging the pre-trained weights. In Phase 2 the last five feature blocks — which encode the most task-specific, high-level patterns — are unfrozen and trained with a learning rate twenty times smaller, gently adapting them to parasite morphology while preserving the generic low-level edge and colour detectors in earlier layers. <code>ReduceLROnPlateau</code> halves the learning rate if validation loss stops improving for three epochs.</p>
+<p>The loss is cross-entropy, <i>L = −Σ y<sub>c</sub> log p<sub>c</sub></i>, which heavily penalises confident wrong predictions. The batch size is 64. Automatic Mixed Precision (float16 on the GPU’s Tensor Cores) speeds up training, with a gradient scaler preventing underflow. After every epoch the model is evaluated on the validation set, and the weights with the highest validation accuracy are saved to <code>best_model.pth</code> (checkpointing, a simple form of early stopping). All random seeds are fixed to 42 for reproducibility. Training ran on an {{ R.gpu }} and took about {{ R.train_minutes }} minutes.</p>
+
+<h3 id="s26">2.6 Evaluation Metrics</h3>
+<p>Taking <i>Parasitized</i> as the positive (disease) class, with TP, TN, FP and FN the counts of true/false positives/negatives:</p>
+<ul>
+<li><b>Accuracy</b> = (TP + TN) / N — overall fraction correct; meaningful here because the classes are balanced.</li>
+<li><b>Precision</b> = TP / (TP + FP) — of the cells flagged as infected, how many truly are.</li>
+<li><b>Recall / Sensitivity</b> = TP / (TP + FN) — of the truly infected cells, how many we catch. <i>This is the most important metric clinically, because a missed infection (FN) can be fatal.</i></li>
+<li><b>Specificity</b> = TN / (TN + FP) — of the healthy cells, how many are correctly cleared.</li>
+<li><b>F1-score</b> = 2·Precision·Recall / (Precision + Recall) — the harmonic mean of the two.</li>
+<li><b>ROC-AUC</b> — the area under the curve of true-positive rate against false-positive rate across all decision thresholds; the probability that a random infected cell receives a higher score than a random healthy one.</li>
+</ul>
+
+<h3 id="s27">2.7 Explainability with Grad-CAM</h3>
+<p>Gradient-weighted Class Activation Mapping (Grad-CAM) explains a single prediction by highlighting the image regions that drove it. For the predicted class score <i>y<sup>c</sup></i> and the feature maps <i>A<sup>k</sup></i> of the last convolutional layer (<code>features[-1][0]</code>, a 1×1 convolution with 1280 output channels), each channel receives an importance weight equal to the spatial average of the gradient, α<sub>k</sub> = mean(∂y<sup>c</sup>/∂A<sup>k</sup>). The heat-map is ReLU(Σ<sub>k</sub> α<sub>k</sub> A<sup>k</sup>), up-sampled to 224×224 and overlaid on the input. If the model is right for the right reasons, the heat-map should light up the parasite inclusion.</p>
+
+<h3 id="s28">2.8 Classical Machine Learning Baseline</h3>
+<p>To verify that deep learning is actually necessary, we built a traditional pipeline on hand-crafted features, using the same training+validation images ({{ (R.n_train + R.n_val)|comma }}) and the same test set as the CNN. Each image was resized to 64×64 and described by a {{ R.classical.n_features|comma }}-dimensional vector:</p>
+<ul>
+<li><b>HSV colour histogram</b> (16 bins × 3 channels = 48 values) — captures the purple stain hue of parasites.</li>
+<li><b>Colour statistics</b> (mean, standard deviation and minimum of R, G, B inside the cell = 9 values) — a dark inclusion lowers the channel minimum.</li>
+<li><b>Histogram of Oriented Gradients</b> (HOG; 8×8 cells, 16×16 blocks, 9 orientation bins = 1,764 values) — describes local edges and shape.</li>
+</ul>
+<p>Features were standardised (<code>StandardScaler</code>) and reduced with Principal Component Analysis keeping 95% of the variance ({{ R.classical.pca_components_95 }} components). Four classifiers were compared: Logistic Regression, K-Nearest Neighbours (k = 7), a Support Vector Machine with an RBF kernel, and a Random Forest (300 trees). Each was assessed with 5-fold stratified cross-validation. The SVM’s regularisation parameter C and kernel width γ were then tuned with <code>GridSearchCV</code> (3-fold, 3×3 grid on a 6,000-image subset; best C = {{ R.classical.svm_grid_search.best_C }}, γ = {{ R.classical.svm_grid_search.best_gamma }}). Every scaler, PCA and classifier was wrapped in a single scikit-learn <code>Pipeline</code>, so cross-validation never leaks test-fold statistics into training.</p>
+
+<h3 id="s29">2.9 Model Optimisation: Dynamic Quantization</h3>
+<p>Dynamic quantization stores the weights of <code>nn.Linear</code> layers as 8-bit integers instead of 32-bit floats and quantizes activations on the fly at inference time. We applied <code>torch.ao.quantization.quantize_dynamic</code> to the trained model and compared file size and CPU latency over 100 test images.</p>
+
+<h3 id="s210">2.10 Deployment as a Web Application</h3>
+<p>The trained model is served by a FastAPI backend (<code>app.py</code>). The model and a Grad-CAM object are loaded once at start-up through FastAPI’s lifespan hook. <code>GET /</code> serves a single-page frontend (<code>templates/index.html</code>) where a user drags in a cell image; <code>POST /predict</code> validates the upload, applies the same resize-and-normalise transform as at test time, runs inference, computes the Grad-CAM overlay and returns JSON containing the label, the softmax confidence and the overlay as a base-64 PNG. A <code>render.yaml</code> file allows one-click deployment to Render.com.</p>
+
+<h2 id="s3" class="pb">3. Results and Discussions</h2>
+<h3 id="s31">3.1 Training Dynamics (Figure 3)</h3>
+<figure><img src="{{ fig }}/training_curves.png" style="width:100%"><figcaption>Figure 3: Training and validation loss (left) and accuracy (right) over 15 epochs. The dashed line marks the switch from Phase 1 (frozen backbone) to Phase 2 (fine-tuning).</figcaption></figure>
+{%- set e8 = R.epochs[7] %}{%- set e9 = R.epochs[8] %}{%- set el = R.epochs[-1] %}
+<p>During Phase 1 the validation accuracy rises quickly and then plateaus around {{ (e8.val_acc*100)|round(1) }}%, which is the ceiling of a frozen ImageNet feature extractor on this task. As soon as fine-tuning begins (epoch 9), validation accuracy jumps to {{ (e9.val_acc*100)|round(1) }}% and validation loss drops sharply, showing that adapting the high-level filters to cell morphology is where most of the gain comes from. The best validation accuracy, {{ R.best_val_acc|pct }}, was reached at epoch {{ R.best_epoch }}. Training and validation curves stay close together throughout (final train accuracy {{ (el.train_acc*100)|round(2) }}% vs. validation {{ (el.val_acc*100)|round(2) }}%), so dropout, weight decay and augmentation successfully prevented overfitting.</p>
+
+<h3 id="s32">3.2 Test-Set Performance of the CNN</h3>
+<table class="data">
+<tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>Support</th></tr>
+<tr><td>Parasitized</td><td>{{ R.Parasitized_p|f4 }}</td><td>{{ R.Parasitized_r|f4 }}</td><td>{{ R.Parasitized_f1|f4 }}</td><td>{{ R.Parasitized_support|comma }}</td></tr>
+<tr><td>Uninfected</td><td>{{ R.Uninfected_p|f4 }}</td><td>{{ R.Uninfected_r|f4 }}</td><td>{{ R.Uninfected_f1|f4 }}</td><td>{{ R.Uninfected_support|comma }}</td></tr>
+<tr class="hl"><td>Weighted average</td><td>{{ R.prec_w|f4 }}</td><td>{{ R.rec_w|f4 }}</td><td>{{ R.f1_w|f4 }}</td><td>{{ R.n_test|comma }}</td></tr>
+</table>
+<p class="tcap">Table 2: Per-class test-set metrics (random split, {{ R.n_test|comma }} unseen images). Overall accuracy {{ R.acc|pct }}; ROC-AUC {{ R.auc|f4 }}.</p>
+<p>On the {{ R.n_test|comma }} held-out test images the model reaches <b>{{ R.acc|pct }} accuracy</b> ({{ R.n_correct|comma }} correct, {{ R.n_wrong }} wrong) with closely matched precision and recall for both classes, meaning it is not biased toward either label.</p>
+
+<h3 id="s33">3.3 Confusion Matrix and Clinical Error Analysis (Figure 4)</h3>
+<figure><img src="{{ fig }}/confusion_matrix.png" style="width:52%"><figcaption>Figure 4: Confusion matrix on the test set (rows = true label, columns = prediction).</figcaption></figure>
+<p>With Parasitized as the positive class: TP = {{ R.tp }}, FN = {{ R.fn }}, FP = {{ R.fp }}, TN = {{ R.tn }}. Sensitivity is therefore <b>{{ sens|pct }}</b> and specificity {{ spec|pct }}. The {{ R.fn }} false negatives — infected cells called healthy — are the clinically dangerous errors.</p>
+<figure><img src="{{ fig }}/misclassified.png" style="width:100%"><figcaption>Figure 5: Randomly chosen misclassified test cells with the model’s predicted probability of infection. Top: labelled Parasitized but predicted Uninfected. Bottom: labelled Uninfected but predicted Parasitized.</figcaption></figure>
+<p>Inspecting the errors (Figure 5) is revealing. Several cells labelled <i>Parasitized</i> that the model rejected show no visible inclusion at all; others carry only a faint streak of stain at the very edge of the crop, or have an unusual bluish staining rarely seen in training. Conversely, two of the cells labelled <i>Uninfected</i> that the model flagged with probability 0.99–1.00 contain an obvious purple inclusion. These cases appear to be <b>label noise</b> in the dataset rather than model failures, so part of the remaining error is an upper limit imposed by the annotations, not by the network. The remaining false alarms are cells with irregular segmentation masks or darker overall staining. Because a real slide contains thousands of cells and infected patients typically have many infected cells, a per-cell sensitivity of this level translates into a much higher per-patient detection rate. If higher sensitivity were required, the decision threshold could be lowered at the cost of more false alarms — exactly the trade-off described by the ROC curve below.</p>
+
+<h3 id="s34">3.4 ROC Analysis (Figure 6)</h3>
+<figure><img src="{{ fig }}/roc_curve.png" style="width:50%"><figcaption>Figure 6: ROC curve for detecting parasitized cells on the test set.</figcaption></figure>
+<p>The ROC curve hugs the top-left corner with an area under the curve of <b>{{ R.auc|f4 }}</b>. In other words, if we pick one infected and one healthy cell at random, the model assigns the infected cell the higher infection probability {{ (R.auc*100)|round(1) }}% of the time. The high AUC shows that the model’s probabilities rank cells well across all thresholds, not just at the default 0.5 cut-off.</p>
+
+<h3 id="s35">3.5 Grad-CAM Interpretability (Figure 7)</h3>
+<figure><img src="{{ fig }}/gradcam_compact.png" style="width:88%"><figcaption>Figure 7: Grad-CAM for five parasitized and five uninfected test cells. For each class, the first row shows the input cell and the second row the Grad-CAM overlay (red = regions that most increased the predicted class score).</figcaption></figure>
+<p>For parasitized cells the heat-maps form a tight hot-spot exactly on the dark purple inclusions — the parasite itself — rather than on the cell border or the black background; where a cell contains two inclusions (fourth column), both are highlighted. For uninfected cells there is no focal hot-spot: the evidence for “Uninfected” is spread broadly across the cell body, consistent with the model recognising a healthy cell by the uniform cytoplasm and the <i>absence</i> of an inclusion. (Each heat-map is normalised to its own maximum, so colours show where the evidence lies, not its absolute strength.) This confirms the network is “right for the right reasons” and gives a clinician a visual cue to accept or reject each flag.</p>
+
+<h3 id="s36">3.6 Classical ML vs. Deep Learning (Figures 8 &amp; 9)</h3>
+<table class="data">
+<tr><th>Model (HSV + HOG → PCA)</th><th>5-fold CV acc.</th><th>Test acc.</th><th>Sensitivity</th><th>ROC-AUC</th></tr>
+{% for t in R.classical.test %}{% set cv = R.classical.cv_5fold.get(t.model) %}
+<tr{% if t.model == bc.model %} class="hl"{% endif %}><td>{{ t.model }}</td><td>{% if cv %}{{ (cv.mean*100)|round(2) }} ± {{ (cv.std*100)|round(2) }}%{% else %}grid-tuned{% endif %}</td><td>{{ t.accuracy|pct }}</td><td>{{ t.recall_parasitized|pct }}</td><td>{{ t.auc|f4 }}</td></tr>
+{% endfor %}
+<tr><td><b>MobileNetV2 (CNN)</b></td><td>—</td><td><b>{{ R.acc|pct }}</b></td><td><b>{{ sens|pct }}</b></td><td><b>{{ R.auc|f4 }}</b></td></tr>
+</table>
+<p class="tcap">Table 3: Classical models versus the CNN on the identical test set.</p>
+<figure><img src="{{ fig }}/classical_ml_comparison.png" style="width:72%"><figcaption>Figure 8: Test accuracy of the classical models.</figcaption></figure>
+<p>The best classical model, <b>{{ bc.model }}</b>, reaches {{ bc.accuracy|pct }} — respectable, but {{ ((R.acc - bc.accuracy)*100)|round(1) }} percentage points below the CNN. Several lessons emerge. (i) Cross-validation scores agree closely with test scores and have small standard deviations, so the estimates are stable. (ii) KNN performs poorly ({{ knn.accuracy|pct }}): after PCA the data still have {{ R.classical.pca_components_95 }} dimensions, and in such high-dimensional spaces Euclidean distances become nearly uniform (the <i>curse of dimensionality</i>), so “nearest” neighbours are not meaningfully similar. (iii) The RBF-kernel SVM beats the linear Logistic Regression ({{ lr.accuracy|pct }}), showing that the class boundary in feature space is non-linear. Grid search confirmed that the default setting was already near-optimal: the tuned SVM (C = {{ R.classical.svm_grid_search.best_C }}, γ = {{ R.classical.svm_grid_search.best_gamma }}) matched but did not exceed it, so the ceiling lies in the features, not the hyper-parameters. (iv) Random Forest ({{ rf.accuracy|pct }}) handles the mixed colour and gradient features without scaling but cannot match the CNN. Hand-crafted features describe colour and edges globally; the CNN instead learns hierarchical, position-aware features — a small dark blob <i>inside</i> a cell — which is precisely the evidence of infection.</p>
+<figure><img src="{{ fig }}/pca_variance.png" style="width:58%"><figcaption>Figure 9: Cumulative explained variance of PCA on the {{ R.classical.n_features|comma }} hand-crafted features.</figcaption></figure>
+
+<h3 id="s37">3.7 Data-Leakage Check: Patient-Level Split (Figure 10)</h3>
+<figure><img src="{{ fig }}/split_val_curves.png" style="width:70%"><figcaption>Figure 10: Validation accuracy per epoch under the random and the patient-level split (identical model and hyper-parameters).</figcaption></figure>
+<table class="data">
+<tr><th>Evaluation protocol</th><th>Test images</th><th>Accuracy</th><th>Sensitivity</th><th>Specificity</th><th>ROC-AUC</th></tr>
+<tr><td>Random cell-level split</td><td>{{ R.n_test|comma }}</td><td>{{ R.acc|pct }}</td><td>{{ sens|pct }}</td><td>{{ spec|pct }}</td><td>{{ R.auc|f4 }}</td></tr>
+<tr class="hl"><td>Patient-level split (unseen patients)</td><td>{{ R.patient.split.test.images|comma }}</td><td>{{ P.accuracy|pct }}</td><td>{{ P.recall_parasitized|pct }}</td><td>{{ P.specificity|pct }}</td><td>{{ P.auc|f4 }}</td></tr>
+</table>
+<p class="tcap">Table 4: Effect of the splitting protocol on test performance.</p>
+{% if gap > 0.3 %}
+<p>When every patient’s cells are confined to a single split, test accuracy falls from {{ R.acc|pct }} to {{ P.accuracy|pct }} — a drop of {{ gap|round(2) }} percentage points. This gap is the portion of the headline number that came from the model having seen sibling cells of the test patients during training. The patient-level figure is the more honest estimate of how the system would perform on a new patient walking into a clinic, and it is the number we would report for any real-world claim. That accuracy remains high under this stricter protocol shows the model has learned genuine parasite features rather than memorising slides.</p>
+{% else %}
+<p>When every patient’s cells are confined to a single split, test accuracy changes only from {{ R.acc|pct }} to {{ P.accuracy|pct }} — a difference of {{ gap|abs|round(2) }} percentage points, which is within the run-to-run variation expected from a different random split and initialisation. Validation curves under both protocols (Figure 10) are also nearly indistinguishable. Data leakage between cells of the same patient therefore has only a small effect on this dataset: the model has learned genuine parasite morphology that transfers to completely new patients, rather than memorising slide-specific colour or illumination. Nevertheless, the patient-level figure is the more honest estimate of performance on a new patient and is the one we would report for any real-world claim.</p>
+{% endif %}
+
+<h3 id="s38">3.8 Quantization Trade-off</h3>
+<table class="data">
+<tr><th>Metric</th><th>Original (FP32)</th><th>Dynamic INT8</th></tr>
+<tr><td>Model file size</td><td>{{ R.size_orig }} MB</td><td>{{ R.size_quant }} MB (−{{ R.size_red }}%)</td></tr>
+<tr><td>CPU latency per image</td><td>{{ R.ms_orig }} ms</td><td>{{ R.ms_quant }} ms</td></tr>
+<tr><td>Speed-up</td><td>1.00×</td><td>{{ R.speedup }}×</td></tr>
+</table>
+<p class="tcap">Table 5: Effect of dynamic quantization.</p>
+<p>Quantization shrank the model file by {{ R.size_red }}% because the 3-layer head’s weights drop from 32-bit to 8-bit. Latency, however, did not improve{% if R.speedup and R.speedup < 1 %} (speed-up {{ R.speedup }}×, i.e. slightly slower){% endif %}. The explanation is architectural: dynamic quantization only converts <code>nn.Linear</code> layers, whereas more than 99% of MobileNetV2’s computation happens in convolutions, which remain in FP32; on top of that, quantizing activations on every call adds overhead. Meaningful speed-ups would require static quantization or quantization-aware training of the convolutional layers, or an inference engine such as ONNX Runtime. Since the FP32 model already runs in about {{ R.ms_orig|round|int }} ms per image on a laptop CPU, it is fast enough for interactive use without quantization.</p>
+
+<h3 id="s39">3.9 Deployed System (Figure 11)</h3>
+<figure><img src="{{ fig }}/webapp_demo.png" style="width:92%"><figcaption>Figure 11: Real responses returned by the running FastAPI <code>/predict</code> endpoint for two parasitized and two uninfected cells, with the Grad-CAM overlays produced by the server.</figcaption></figure>
+<p>The deployed application was tested end-to-end by posting cell images to the live <code>/predict</code> endpoint. {{ R.webapp.correct }} of the {{ R.webapp.n }} test images were classified correctly, and each request — including image decoding, inference, Grad-CAM and PNG encoding — completed in at most {{ R.webapp.max_ms }} ms on the development laptop (about {{ R.webapp.mean_ms }} ms on average). The browser interface shows a colour-coded diagnosis badge, a confidence bar and the heat-map. Invalid uploads (non-image files, empty files) receive clear HTTP 400 errors, and the app starts in a degraded mode with an informative 503 response if the model file is missing.</p>
+
+<h3 id="s310">3.10 Master Benchmark Summary Table</h3>
+<table class="data">
+<tr><th>Approach</th><th>Split</th><th>Accuracy</th><th>Sensitivity</th><th>ROC-AUC</th><th>Comment</th></tr>
+<tr><td>{{ knn.model }}</td><td>Random</td><td>{{ knn.accuracy|pct }}</td><td>{{ knn.recall_parasitized|pct }}</td><td>{{ knn.auc|f4 }}</td><td>Curse of dimensionality</td></tr>
+<tr><td>Logistic Regression</td><td>Random</td><td>{{ lr.accuracy|pct }}</td><td>{{ lr.recall_parasitized|pct }}</td><td>{{ lr.auc|f4 }}</td><td>Linear boundary</td></tr>
+<tr><td>Random Forest</td><td>Random</td><td>{{ rf.accuracy|pct }}</td><td>{{ rf.recall_parasitized|pct }}</td><td>{{ rf.auc|f4 }}</td><td>Ensemble of trees</td></tr>
+<tr><td>{{ bc.model }}</td><td>Random</td><td>{{ bc.accuracy|pct }}</td><td>{{ bc.recall_parasitized|pct }}</td><td>{{ bc.auc|f4 }}</td><td>Best classical model</td></tr>
+<tr><td>MobileNetV2 (CNN)</td><td>Patient-level</td><td>{{ P.accuracy|pct }}</td><td>{{ P.recall_parasitized|pct }}</td><td>{{ P.auc|f4 }}</td><td>Honest estimate</td></tr>
+<tr class="hl"><td>MobileNetV2 (CNN)</td><td>Random</td><td>{{ R.acc|pct }}</td><td>{{ sens|pct }}</td><td>{{ R.auc|f4 }}</td><td>Deployed model</td></tr>
+</table>
+<p class="tcap">Table 6: Summary of all models and evaluation protocols.</p>
+
+<h2 id="s4">4. Conclusion</h2>
+<p>This project delivered a complete, explainable and deployable system for detecting malaria parasites in segmented red-blood-cell images. A MobileNetV2 network, fine-tuned in two phases from ImageNet weights, classified unseen test cells with {{ R.acc|pct }} accuracy, {{ sens|pct }} sensitivity and a ROC-AUC of {{ R.auc|f4 }}, while needing only about three million parameters. Grad-CAM showed that the network bases its decisions on the parasite inclusions themselves, which is essential for clinical trust.</p>
+<p>Two additional experiments strengthen the conclusions. First, a classical pipeline of colour and HOG features with PCA and four classifiers peaked at {{ bc.accuracy|pct }} with an RBF-kernel SVM, confirming that learned hierarchical features give a clear advantage over hand-crafted ones on this task. Second, re-training with a patient-level split gave {{ P.accuracy|pct }} accuracy on completely unseen patients{% if gap > 0.3 %}, quantifying the optimism of a random split and providing a realistic estimate for deployment{% else %}, showing that the random split was not materially optimistic and that the model generalises to new patients rather than memorising slide characteristics{% endif %}. Dynamic quantization reduced model size by {{ R.size_red }}% but offered no speed benefit, an expected result for a convolution-dominated network. Finally, the model was wrapped in a FastAPI web application that returns a diagnosis, a confidence score and a Grad-CAM explanation for any uploaded cell image.</p>
+<p><b>Limitations and future work.</b> The system classifies pre-segmented single cells; a full screening tool would also need automatic cell segmentation from whole-slide images and a per-patient parasitaemia estimate. All images come from one hospital and one species (<i>P. falciparum</i>), so external validation on smears from other sites, microscopes and species is needed before clinical use. Future work includes cross-site testing, calibrating the decision threshold for higher sensitivity, static quantization or ONNX export for edge devices, and extending the model to identify the parasite’s life-cycle stage. This tool is intended to assist trained microscopists, not to replace them.</p>
+
+<h2 id="s5">References</h2>
+<ol class="refs">
+<li>World Health Organization, <i>World Malaria Report 2023</i>. Geneva: WHO, 2023.</li>
+<li>S. Rajaraman, S. K. Antani, M. Poostchi, K. Silamut, M. A. Hossain, R. J. Maude, S. Jaeger and G. R. Thoma, “Pre-trained convolutional neural networks as feature extractors toward improved malaria parasite detection in thin blood smear images,” <i>PeerJ</i>, vol. 6, e4568, 2018.</li>
+<li>M. Sandler, A. Howard, M. Zhu, A. Zhmoginov and L.-C. Chen, “MobileNetV2: Inverted residuals and linear bottlenecks,” in <i>Proc. IEEE CVPR</i>, 2018, pp. 4510–4520.</li>
+<li>R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh and D. Batra, “Grad-CAM: Visual explanations from deep networks via gradient-based localization,” in <i>Proc. IEEE ICCV</i>, 2017, pp. 618–626.</li>
+<li>N. Dalal and B. Triggs, “Histograms of oriented gradients for human detection,” in <i>Proc. IEEE CVPR</i>, 2005, pp. 886–893.</li>
+<li>J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li and L. Fei-Fei, “ImageNet: A large-scale hierarchical image database,” in <i>Proc. IEEE CVPR</i>, 2009, pp. 248–255.</li>
+<li>D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,” in <i>Proc. ICLR</i>, 2015.</li>
+<li>S. Kaufman, S. Rosset, C. Perlich and O. Stitelman, “Leakage in data mining: Formulation, detection, and avoidance,” <i>ACM Trans. Knowledge Discovery from Data</i>, vol. 6, no. 4, 2012.</li>
+<li>F. Pedregosa <i>et al.</i>, “Scikit-learn: Machine learning in Python,” <i>JMLR</i>, vol. 12, pp. 2825–2830, 2011.</li>
+<li>A. Paszke <i>et al.</i>, “PyTorch: An imperative style, high-performance deep learning library,” in <i>Proc. NeurIPS</i>, 2019.</li>
+<li>Kaggle, “Malaria Cell Images Dataset,” https://www.kaggle.com/datasets/iarunava/cell-images-for-detecting-malaria.</li>
+</ol>
+</body></html>

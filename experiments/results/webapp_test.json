@@ -1,0 +1,30 @@
+[
+  {
+    "file": "C137P98ThinF_IMG_20151005_161859_cell_79.png",
+    "true": "Parasitized",
+    "pred": "Parasitized",
+    "confidence": 0.9997,
+    "round_trip_ms": 50
+  },
+  {
+    "file": "C59P20thinF_IMG_20150803_112802_cell_174.png",
+    "true": "Parasitized",
+    "pred": "Parasitized",
+    "confidence": 1.0,
+    "round_trip_ms": 53
+  },
+  {
+    "file": "C238NThinF_IMG_20151207_114345_cell_46.png",
+    "true": "Uninfected",
+    "pred": "Uninfected",
+    "confidence": 0.6313,
+    "round_trip_ms": 71
+  },
+  {
+    "file": "C130P91ThinF_IMG_20151004_135449_cell_57.png",
+    "true": "Uninfected",
+    "pred": "Uninfected",
+    "confidence": 0.776,
+    "round_trip_ms": 61
+  }
+]

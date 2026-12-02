@@ -1,0 +1,200 @@
+{
+  "n_features": 1821,
+  "pca_components_95": 824,
+  "cv_5fold": {
+    "Logistic Regression": {
+      "mean": 0.886441256002632,
+      "std": 0.004376458600336687,
+      "folds": [
+        0.8948,
+        0.8845,
+        0.8843,
+        0.8822,
+        0.8864
+      ]
+    },
+    "KNN (k=7)": {
+      "mean": 0.5648053411007932,
+      "std": 0.0029750978823967476,
+      "folds": [
+        0.5665,
+        0.568,
+        0.5652,
+        0.5592,
+        0.5651
+      ]
+    },
+    "SVM (RBF)": {
+      "mean": 0.8941684264058395,
+      "std": 0.005334979811486382,
+      "folds": [
+        0.9005,
+        0.8948,
+        0.8958,
+        0.8843,
+        0.8954
+      ]
+    },
+    "Random Forest": {
+      "mean": 0.8026809037692292,
+      "std": 0.003789355219966986,
+      "folds": [
+        0.8021,
+        0.7974,
+        0.8081,
+        0.8055,
+        0.8002
+      ]
+    }
+  },
+  "svm_grid_search": {
+    "best_C": 10,
+    "best_gamma": "0.0003",
+    "best_cv_acc": 0.856,
+    "table": [
+      {
+        "C": 1,
+        "gamma": "scale",
+        "cv_acc": 0.8328333333333333
+      },
+      {
+        "C": 1,
+        "gamma": "0.001",
+        "cv_acc": 0.8203333333333332
+      },
+      {
+        "C": 1,
+        "gamma": "0.0003",
+        "cv_acc": 0.828
+      },
+      {
+        "C": 10,
+        "gamma": "scale",
+        "cv_acc": 0.8543333333333334
+      },
+      {
+        "C": 10,
+        "gamma": "0.001",
+        "cv_acc": 0.8338333333333333
+      },
+      {
+        "C": 10,
+        "gamma": "0.0003",
+        "cv_acc": 0.856
+      },
+      {
+        "C": 30,
+        "gamma": "scale",
+        "cv_acc": 0.8543333333333334
+      },
+      {
+        "C": 30,
+        "gamma": "0.001",
+        "cv_acc": 0.8338333333333333
+      },
+      {
+        "C": 30,
+        "gamma": "0.0003",
+        "cv_acc": 0.8555
+      }
+    ]
+  },
+  "test": [
+    {
+      "model": "Logistic Regression",
+      "accuracy": 0.8952588292210933,
+      "precision_parasitized": 0.9185450819672131,
+      "recall_parasitized": 0.8674407353652637,
+      "f1_weighted": 0.895177712877248,
+      "auc": 0.9580162757586972,
+      "confusion_matrix": [
+        [
+          1793,
+          274
+        ],
+        [
+          159,
+          1908
+        ]
+      ],
+      "fit_seconds": 8.0
+    },
+    {
+      "model": "KNN (k=7)",
+      "accuracy": 0.5757135945815192,
+      "precision_parasitized": 0.8213552361396304,
+      "recall_parasitized": 0.1935171746492501,
+      "f1_weighted": 0.5031343971270607,
+      "auc": 0.751086544634755,
+      "confusion_matrix": [
+        [
+          400,
+          1667
+        ],
+        [
+          87,
+          1980
+        ]
+      ],
+      "fit_seconds": 10.2
+    },
+    {
+      "model": "SVM (RBF)",
+      "accuracy": 0.9107402031930334,
+      "precision_parasitized": 0.910541586073501,
+      "recall_parasitized": 0.9109820996613449,
+      "f1_weighted": 0.9107401979700941,
+      "auc": 0.9709759346366954,
+      "confusion_matrix": [
+        [
+          1883,
+          184
+        ],
+        [
+          185,
+          1882
+        ]
+      ],
+      "fit_seconds": 971.2
+    },
+    {
+      "model": "Random Forest",
+      "accuracy": 0.809143686502177,
+      "precision_parasitized": 0.7580775444264943,
+      "recall_parasitized": 0.9080793420416062,
+      "f1_weighted": 0.8072570678099059,
+      "auc": 0.8958034766151534,
+      "confusion_matrix": [
+        [
+          1877,
+          190
+        ],
+        [
+          599,
+          1468
+        ]
+      ],
+      "fit_seconds": 25.6
+    },
+    {
+      "model": "SVM (RBF, tuned)",
+      "accuracy": 0.9107402031930334,
+      "precision_parasitized": 0.9190523198420533,
+      "recall_parasitized": 0.9008224479922593,
+      "f1_weighted": 0.9107314225689837,
+      "auc": 0.9708235644374976,
+      "confusion_matrix": [
+        [
+          1862,
+          205
+        ],
+        [
+          164,
+          1903
+        ]
+      ],
+      "fit_seconds": 785.9
+    }
+  ],
+  "best_model": "SVM (RBF)"
+}

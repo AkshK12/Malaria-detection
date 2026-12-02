@@ -1,0 +1,32 @@
+======================================================================
+EXPERIMENT 2 — CLASSICAL ML BASELINE
+======================================================================
+Images: 27558
+Train(+val): 23424   Test: 4134
+
+[1/5] Feature extraction
+  Extracted 1821 features from 23424 images in 24s
+  Extracted 1821 features from 4134 images in 4s
+  Feature vector length: 1821 (48 HSV hist + 9 colour stats + 1764 HOG)
+
+[2/5] PCA — how many components keep 95% of the variance?
+  824 components explain 95% of variance (down from 1821 features)
+
+[3/5] 5-fold stratified cross-validation on the training set
+  Logistic Regression  CV acc = 0.8864 ± 0.0044   (17s)
+  KNN (k=7)            CV acc = 0.5648 ± 0.0030   (12s)
+  SVM (RBF)            CV acc = 0.8942 ± 0.0053   (906s)
+  Random Forest        CV acc = 0.8027 ± 0.0038   (85s)
+
+[4/5] GridSearchCV for the SVM (C, gamma) on a 6,000-image subset
+  Best params: C=10, gamma=0.0003 (CV acc 0.8560)
+
+[5/5] Fit on full training set, evaluate on held-out test set
+  Logistic Regression  acc=0.8953  recall(Para)=0.8674  AUC=0.9580
+  KNN (k=7)            acc=0.5757  recall(Para)=0.1935  AUC=0.7511
+  SVM (RBF)            acc=0.9107  recall(Para)=0.9110  AUC=0.9710
+  Random Forest        acc=0.8091  recall(Para)=0.9081  AUC=0.8958
+  SVM (RBF, tuned)     acc=0.9107  recall(Para)=0.9008  AUC=0.9708
+
+Best classical model: SVM (RBF) (91.07% test accuracy)
+Results -> experiments\results\classical_ml_results.json

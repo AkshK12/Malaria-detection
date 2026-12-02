@@ -1,0 +1,38 @@
+======================================================================
+EXPERIMENT 3 — PATIENT-LEVEL SPLIT
+======================================================================
+Device: cuda
+Images: 27558   Patient/slide groups: 552
+  train: 19629 images, 433 patients, Parasitized  9856 / Uninfected  9773
+  val  :  3904 images,  40 patients, Parasitized  1927 / Uninfected  1977
+  test :  4025 images,  79 patients, Parasitized  1996 / Uninfected  2029
+  Patients shared by train and test: 0 (must be 0)
+
+Phase 1 — frozen backbone, head only (8 epochs, lr 1e-3)
+  Epoch  1 | train acc 0.8835 | val acc 0.9198 | val loss 0.2211 | 175s *
+  Epoch  2 | train acc 0.9109 | val acc 0.9234 | val loss 0.2140 | 44s *
+  Epoch  3 | train acc 0.9151 | val acc 0.9247 | val loss 0.2049 | 45s *
+  Epoch  4 | train acc 0.9246 | val acc 0.9301 | val loss 0.1994 | 44s *
+  Epoch  5 | train acc 0.9242 | val acc 0.9306 | val loss 0.1930 | 39s *
+  Epoch  6 | train acc 0.9231 | val acc 0.9306 | val loss 0.1974 | 39s
+  Epoch  7 | train acc 0.9235 | val acc 0.9247 | val loss 0.2009 | 45s
+  Epoch  8 | train acc 0.9256 | val acc 0.9324 | val loss 0.1911 | 45s *
+
+Phase 2 — unfreeze last 5 blocks (7 epochs, lr 5e-5)
+  Epoch  9 | train acc 0.9485 | val acc 0.9529 | val loss 0.1420 | 72s *
+  Epoch 10 | train acc 0.9602 | val acc 0.9549 | val loss 0.1327 | 45s *
+  Epoch 11 | train acc 0.9648 | val acc 0.9593 | val loss 0.1215 | 44s *
+  Epoch 12 | train acc 0.9666 | val acc 0.9585 | val loss 0.1246 | 45s
+  Epoch 13 | train acc 0.9677 | val acc 0.9549 | val loss 0.1356 | 45s
+  Epoch 14 | train acc 0.9678 | val acc 0.9600 | val loss 0.1160 | 45s *
+  Epoch 15 | train acc 0.9699 | val acc 0.9595 | val loss 0.1232 | 45s
+
+Test-set evaluation (unseen patients)
+  accuracy               0.9729
+  precision_parasitized  0.9821
+  recall_parasitized     0.9629
+  specificity            0.9828
+  f1_weighted            0.9729
+  auc                    0.9962
+
+Results -> experiments\results\patient_split_results.json

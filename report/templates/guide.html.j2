@@ -1,0 +1,477 @@
+{%- set bc = R.classical.test|sort(attribute='accuracy', reverse=true)|first -%}
+{%- set P = R.patient.test -%}
+{%- set sens = R.sensitivity if R.sensitivity else R.Parasitized_r -%}
+{%- set spec = R.specificity if R.specificity else R.Uninfected_r -%}
+{%- set gap = (R.acc - P.accuracy) * 100 -%}
+{%- set lr = (R.classical.test|selectattr('model','equalto','Logistic Regression')|list)[0] -%}
+{%- set knn = (R.classical.test|selectattr('model','equalto','KNN (k=7)')|list)[0] -%}
+{%- set rf = (R.classical.test|selectattr('model','equalto','Random Forest')|list)[0] -%}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>MalariaVision — Study Guide</title>
+<style>
+@page { size: A4; margin: 0.8in 0.8in 0.8in 0.8in;
+  @bottom-right { content: "MalariaVision Study Guide  ·  " counter(page); font-family: "Segoe UI", sans-serif; font-size: 8.5pt; color: #64748b; } }
+@page :first { @bottom-right { content: none; } }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1f2937; margin: 0; }
+p { margin: 0 0 7pt; }
+h1 { font-size: 22pt; color: #0f172a; margin: 0 0 4pt; }
+h2 { font-size: 15pt; color: #0f172a; border-bottom: 2px solid #0f766e; padding-bottom: 3pt; margin: 20pt 0 9pt; page-break-after: avoid; }
+h3 { font-size: 12pt; color: #0f766e; margin: 14pt 0 5pt; page-break-after: avoid; }
+h4 { font-size: 10.5pt; margin: 10pt 0 3pt; color: #111827; page-break-after: avoid; }
+ul, ol { margin: 0 0 7pt; padding-left: 19pt; } li { margin-bottom: 2.5pt; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f1f5f9; padding: 0 2pt; border-radius: 2pt; }
+pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; line-height: 1.38; background: #0f172a; color: #e2e8f0; padding: 8pt 10pt; border-radius: 4pt; margin: 4pt 0 9pt; white-space: pre-wrap; page-break-inside: avoid; }
+pre .c { color: #94a3b8; }
+.box { border-left: 4px solid #0f766e; background: #f0fdfa; padding: 7pt 10pt; margin: 6pt 0 10pt; page-break-inside: avoid; border-radius: 0 4pt 4pt 0; }
+.box.warn { border-color: #b45309; background: #fffbeb; }
+.box.key { border-color: #1d4ed8; background: #eff6ff; }
+.box b.t { display: block; margin-bottom: 2pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.5pt; page-break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+th { background: #0f766e; color: #fff; }
+tr.hl td { background: #ecfdf5; font-weight: 600; }
+figure { margin: 8pt 0 10pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-size: 9pt; color: #64748b; margin-top: 3pt; }
+.cover { height: 9.4in; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+.cover .tag { color: #0f766e; font-weight: 700; letter-spacing: 2px; font-size: 10pt; }
+.cover h1 { font-size: 34pt; margin: 6pt 0; }
+.cover .sub { font-size: 14pt; color: #475569; margin-bottom: 30pt; }
+.cover .who { font-size: 11pt; line-height: 1.7; }
+.toc { page-break-after: always; }
+.toc .row { display: flex; align-items: baseline; margin: 2.5pt 0; font-size: 10pt; }
+.toc .row.l1 { font-weight: 700; margin-top: 8pt; }
+.toc .row.l2 { padding-left: 16pt; }
+.toc .dots { flex: 1; border-bottom: 1px dotted #94a3b8; margin: 0 5pt; transform: translateY(-3pt); }
+.pb { page-break-before: always; }
+.qa { margin: 0 0 8pt; page-break-inside: avoid; }
+.qa .q { font-weight: 700; color: #0f172a; }
+.qa .q::before { content: "Q. "; color: #0f766e; }
+.qa .a::before { content: "A. "; font-weight: 700; color: #64748b; }
+.grid2 { display: flex; gap: 10pt; } .grid2 > div { flex: 1; }
+.flow { display: flex; flex-wrap: wrap; gap: 4pt; align-items: center; font-size: 9pt; margin: 6pt 0 10pt; }
+.flow div { border: 1.3px solid #0f766e; border-radius: 4pt; padding: 4pt 6pt; background: #f8fafc; }
+.flow span { color: #0f766e; font-weight: 700; }
+.kv td:first-child { width: 30%; font-weight: 600; background: #f8fafc; }
+</style></head><body>
+
+<div class="cover">
+  <div class="tag">PERSONAL STUDY GUIDE — NOT FOR SUBMISSION</div>
+  <h1>MalariaVision</h1>
+  <div class="sub">Everything you need to understand, run, explain and defend the project in your lab viva</div>
+  <div class="who">
+    {% for a in authors %}<b>{{ a.name }}</b> ({{ a.roll }})<br>{% endfor %}
+    Batch {{ batch }} · {{ course|title }} · Thapar Institute of Engineering and Technology
+  </div>
+</div>
+
+{% set toc = [
+ ('g1','1. The project on one page',1),
+ ('g2','2. Background you must know',1),
+ ('g3','3. ML concepts used — explained from scratch',1), ('g31','3.1 Supervised learning, splits, over/underfitting',2),
+ ('g32','3.2 How a CNN works',2), ('g33','3.3 Training: loss, gradient descent, Adam, LR scheduling',2),
+ ('g34','3.4 Transfer learning and fine-tuning',2), ('g35','3.5 Regularisation: dropout, weight decay, augmentation',2),
+ ('g36','3.6 Evaluation metrics',2), ('g37','3.7 Grad-CAM',2), ('g38','3.8 Classical ML: features, PCA, LR, KNN, SVM, RF, CV, grid search',2),
+ ('g39','3.9 Data leakage',2), ('g310','3.10 Quantization',2),
+ ('g4','4. The files in the project',1),
+ ('g5','5. Notebook walkthrough, section by section',1),
+ ('g6','6. The experiment scripts',1),
+ ('g7','7. The web app: app.py and index.html',1),
+ ('g8','8. How to run everything',1),
+ ('g9','9. Results and how to read them',1),
+ ('g10','10. What was fixed and why',1),
+ ('g11','11. Presenting in the viva',1),
+ ('g12','12. Viva questions and answers',1),
+ ('g13','13. Troubleshooting',1)] %}
+<div class="toc">
+<h1 style="font-size:18pt;margin-bottom:10pt">Contents</h1>
+{% for id, label, lvl in toc %}<div class="row l{{ lvl }}"><span>{{ label }}</span><span class="dots"></span><span>{{ pages.get(id,'') }}</span></div>{% endfor %}
+</div>
+
+<!-- =============================== 1 =============================== -->
+<h2 id="g1">1. The project on one page</h2>
+<p><b>What it does:</b> takes a microscope photo of a single red blood cell and says whether it is <b>Parasitized</b> (infected with the malaria parasite) or <b>Uninfected</b>, with a confidence score and a heat-map showing <i>where</i> in the cell the model looked.</p>
+<table class="kv">
+<tr><td>Problem type</td><td>Supervised learning → binary image classification</td></tr>
+<tr><td>Data</td><td>{{ R.n_total|comma }} cell images, {{ R.n_para|comma }} Parasitized + {{ R.n_uninf|comma }} Uninfected (perfectly balanced), from NIH / Kaggle</td></tr>
+<tr><td>Main model</td><td>MobileNetV2 CNN pre-trained on ImageNet (transfer learning), new 3-layer classifier head, trained in 2 phases</td></tr>
+<tr><td>Main result</td><td><b>{{ R.acc|pct }}</b> test accuracy, sensitivity {{ sens|pct }}, ROC-AUC {{ R.auc|f4 }}</td></tr>
+<tr><td>Honest result</td><td><b>{{ P.accuracy|pct }}</b> on completely unseen patients (patient-level split)</td></tr>
+<tr><td>Baseline</td><td>Best classical ML ({{ bc.model }}) on colour + HOG features: {{ bc.accuracy|pct }}</td></tr>
+<tr><td>Explainability</td><td>Grad-CAM heat-maps — the model looks at the dark parasite inclusions</td></tr>
+<tr><td>Extras</td><td>Dynamic quantization (−{{ R.size_red }}% size), FastAPI web app with drag-and-drop UI</td></tr>
+</table>
+<div class="box key"><b class="t">The 30-second pitch (memorise this)</b>
+“Malaria kills over 600,000 people a year, and diagnosis depends on a technician looking at blood cells under a microscope, which is slow and needs expertise. We trained a CNN — MobileNetV2 with transfer learning — on 27,558 labelled cell images. It reaches {{ (R.acc*100)|round(1) }}% accuracy and {{ R.auc|round(3) }} AUC on unseen images, and still {{ (P.accuracy*100)|round(1) }}% on patients it has never seen. Grad-CAM shows it focuses on the actual parasite. We compared it with classical ML models, which top out at {{ (bc.accuracy*100)|round(1) }}%, and we deployed it as a web app.”</div>
+
+<!-- =============================== 2 =============================== -->
+<h2 id="g2">2. Background you must know</h2>
+<ul>
+<li><b>Malaria</b> is caused by <i>Plasmodium</i> parasites (most deadly: <i>P. falciparum</i>), spread by female <i>Anopheles</i> mosquitoes. WHO: ~249 million cases and ~608,000 deaths in 2022, mostly children under 5 in Africa.</li>
+<li>The parasite lives <b>inside red blood cells</b> and goes through stages: <i>ring</i> (small ring with a dot) → <i>trophozoite</i> (larger) → <i>schizont</i> (many nuclei) → the cell bursts.</li>
+<li><b>Giemsa stain</b> colours the parasite’s DNA dark purple. So an infected cell = pink cell with a dark purple spot/ring. That purple blob is what the model learns to find.</li>
+<li><b>Gold-standard diagnosis</b> = a trained technician counts cells in a thin blood smear under a microscope. Problems: needs experts, slow (15–30 min/slide), error-prone when tired, experts disagree on faint cases.</li>
+<li><b>The dataset</b>: from the U.S. National Library of Medicine (NIH). Thin smears from patients at Chittagong Medical College Hospital, Bangladesh, photographed with a smartphone on a microscope; cells were automatically cut out and labelled by an expert. Filenames start with a patient/slide ID like <code>C39P4thinF_…</code>.</li>
+<li><b>Why our model is a screening aid, not a doctor:</b> it classifies one already-cut-out cell. A real system also needs to find the cells in the full slide and summarise per patient.</li>
+</ul>
+
+<!-- =============================== 3 =============================== -->
+<h2 id="g3">3. ML concepts used — explained from scratch</h2>
+<h3 id="g31">3.1 Supervised learning, splits, over/underfitting</h3>
+<ul>
+<li><b>Supervised learning:</b> we have inputs (images) with correct answers (labels). The model learns a function input → label by minimising its mistakes on examples.</li>
+<li><b>Classification</b> = the output is a category (here 2 classes). Regression would be a number.</li>
+<li><b>Train / validation / test split (70/15/15):</b> <i>train</i> = data the model learns from; <i>validation</i> = data used to choose settings and the best epoch; <i>test</i> = data looked at <b>once</b> at the end to report performance. If you tune on the test set, the result is no longer an unbiased estimate.</li>
+<li><b>Stratified split:</b> keeps the same class ratio (50/50) in each split. Done with <code>stratify=labels</code>.</li>
+<li><b>Overfitting:</b> model memorises training data — training accuracy keeps going up but validation accuracy stalls or falls. <b>Underfitting:</b> model too simple, both are low. Our curves stay close together → no overfitting.</li>
+<li><b>Random seed (42):</b> fixes randomness so results are reproducible.</li>
+</ul>
+
+<h3 id="g32">3.2 How a CNN works</h3>
+<ul>
+<li>An image is a 3-D array: height × width × 3 colour channels (RGB), values 0–255.</li>
+<li><b>Convolution:</b> a small filter (e.g. 3×3) slides over the image and computes a weighted sum at each position, producing a <i>feature map</i>. Filters are <b>learned</b>. Early layers learn edges and colours; deeper layers combine them into textures, shapes and finally object parts (here: “dark blob inside a cell”).</li>
+<li><b>Activation (ReLU / ReLU6):</b> <code>max(0, x)</code> adds non-linearity so the network can learn complex functions. ReLU6 caps at 6 (used in MobileNetV2).</li>
+<li><b>Stride / pooling:</b> reduce spatial size (224 → 112 → … → 7) while increasing the number of channels.</li>
+<li><b>Batch Normalisation:</b> normalises each layer’s outputs during training → faster, more stable training.</li>
+<li><b>Global average pooling:</b> averages each of the final 1280 feature maps (7×7) into one number → a 1280-long feature vector.</li>
+<li><b>Fully connected (Linear) layers:</b> the classifier “head” that maps the 1280 features to 2 scores (logits).</li>
+<li><b>Softmax:</b> turns the 2 logits into probabilities that add to 1, e.g. [0.97, 0.03]. The higher one is the prediction; its value is the “confidence”.</li>
+</ul>
+<h4>MobileNetV2 specifically</h4>
+<ul>
+<li><b>Depthwise separable convolution</b> = a 3×3 filter applied to each channel separately (depthwise) + a 1×1 convolution to mix channels (pointwise). About 8–9× cheaper than a normal convolution.</li>
+<li><b>Inverted residual block:</b> 1×1 conv <i>expands</i> channels (×6) → 3×3 depthwise conv → 1×1 conv <i>compresses</i> back (linear bottleneck, no ReLU at the end). A skip connection adds the input to the output when shapes match (like ResNet), which helps gradients flow.</li>
+<li>Total ~{{ (R.total_params/1e6)|round(1) }}M parameters vs ~25M for ResNet-50 → fast on CPU, easy to deploy. That is <b>why we chose it</b>.</li>
+</ul>
+
+<h3 id="g33">3.3 Training: loss, gradient descent, Adam, LR scheduling</h3>
+<ul>
+<li><b>Cross-entropy loss:</b> <code>−log(p of the correct class)</code>. If the model gives the correct class probability 0.99, loss ≈ 0.01; if 0.01, loss ≈ 4.6. It strongly punishes confident mistakes.</li>
+<li><b>Gradient descent / backpropagation:</b> compute how much each weight contributed to the loss (the gradient) and nudge weights in the opposite direction: <code>w ← w − lr × gradient</code>.</li>
+<li><b>Mini-batch (64 images):</b> gradients are estimated on 64 images at a time. One pass over the whole training set = one <b>epoch</b> (19,290 / 64 ≈ 302 batches).</li>
+<li><b>Learning rate (lr):</b> step size. Too big → unstable; too small → slow. We use 1e-3 for the new head and 5e-5 when fine-tuning pre-trained layers.</li>
+<li><b>Adam optimiser:</b> gradient descent with momentum and a per-parameter adaptive step size. Works well with little tuning.</li>
+<li><b>Weight decay (1e-4):</b> L2 regularisation — adds a small penalty on large weights.</li>
+<li><b>ReduceLROnPlateau:</b> if validation loss doesn’t improve for 3 epochs, halve the learning rate.</li>
+<li><b>Checkpointing:</b> after every epoch, if validation accuracy is the best so far, save the weights to <code>best_model.pth</code>.</li>
+<li><b>AMP (mixed precision):</b> run most maths in 16-bit floats on the GPU’s Tensor Cores for speed; a <code>GradScaler</code> prevents tiny gradients from rounding to zero.</li>
+</ul>
+
+<h3 id="g34">3.4 Transfer learning and fine-tuning</h3>
+<p>Instead of training from random weights, we start from a network already trained on <b>ImageNet</b> (1.2 million photos, 1000 classes). Its early layers already detect edges, colours and textures — useful for any image. We replace only the final classifier.</p>
+<ul>
+<li><b>Phase 1 (8 epochs) — feature extraction:</b> freeze the whole backbone (<code>requires_grad = False</code>), train only the new head ({{ R.head_params|comma }} params) with lr 1e-3. Reason: the new head starts random; its big early gradients would damage the good pre-trained weights if they were trainable.</li>
+<li><b>Phase 2 (7 epochs) — fine-tuning:</b> unfreeze the last 5 blocks of the backbone ({{ R.phase2_params|comma }} trainable params) and train with a tiny lr 5e-5 so they adapt to cell images without “forgetting” what they know.</li>
+<li>Our curves show the effect: Phase 1 plateaus at ~{{ (R.epochs[7].val_acc*100)|round(0)|int }}–93% validation accuracy; the moment Phase 2 starts it jumps to ~{{ (R.epochs[8].val_acc*100)|round(0)|int }}% and climbs to {{ (R.best_val_acc*100)|round(1) }}%.</li>
+</ul>
+
+<h3 id="g35">3.5 Regularisation: dropout, weight decay, augmentation</h3>
+<ul>
+<li><b>Dropout (0.5 and 0.3 in the head):</b> randomly switches off 50% / 30% of neurons during training, so the network cannot rely on a single neuron. Turned off automatically at test time by <code>model.eval()</code>.</li>
+<li><b>Data augmentation (training only):</b> random horizontal/vertical flips, rotation ±15°, colour jitter (brightness/contrast ±15%, saturation ±10%). A cell has no “up”, so a flipped infected cell is still infected → free extra training data. Colour jitter imitates different staining. <b>Never</b> applied to validation/test.</li>
+<li><b>Normalisation:</b> subtract ImageNet mean and divide by std per channel, because the pre-trained weights expect inputs with those statistics.</li>
+</ul>
+
+<h3 id="g36">3.6 Evaluation metrics</h3>
+<p>Positive class = <b>Parasitized</b> (the disease). Confusion-matrix terms:</p>
+<table>
+<tr><th></th><th>Predicted Parasitized</th><th>Predicted Uninfected</th></tr>
+<tr><td><b>Actually Parasitized</b></td><td>TP = {{ R.tp }} (caught)</td><td>FN = {{ R.fn }} (<b>missed infection — dangerous</b>)</td></tr>
+<tr><td><b>Actually Uninfected</b></td><td>FP = {{ R.fp }} (false alarm)</td><td>TN = {{ R.tn }} (correctly cleared)</td></tr>
+</table>
+<ul>
+<li><b>Accuracy</b> = (TP+TN)/all = {{ R.acc|pct }}. OK as the main metric here only because classes are balanced.</li>
+<li><b>Precision</b> = TP/(TP+FP) — “when it says infected, how often is it right?”</li>
+<li><b>Recall = Sensitivity</b> = TP/(TP+FN) = {{ sens|pct }} — “of all infected cells, how many did we catch?” <b>Most important in medicine.</b></li>
+<li><b>Specificity</b> = TN/(TN+FP) = {{ spec|pct }} — “of healthy cells, how many did we correctly clear?”</li>
+<li><b>F1</b> = harmonic mean of precision and recall. <b>Weighted</b> average = average over classes weighted by class size.</li>
+<li><b>ROC curve:</b> plot of TPR (sensitivity) vs FPR (1 − specificity) as the decision threshold moves from 1 to 0. <b>AUC</b> = area under it: 0.5 = random guessing, 1.0 = perfect. Ours: {{ R.auc|f4 }}. Interpretation: probability that a random infected cell gets a higher score than a random healthy one.</li>
+<li><b>Threshold:</b> by default we predict the class with probability &gt; 0.5. Lowering the threshold for “Parasitized” raises sensitivity but adds false alarms.</li>
+</ul>
+
+<h3 id="g37">3.7 Grad-CAM</h3>
+<ol>
+<li>Run the image forward; take the score of the predicted class.</li>
+<li>Back-propagate to the last convolutional layer (<code>features[-1][0]</code>, 1280 feature maps of 7×7) to get gradients.</li>
+<li>Average each map’s gradient → one importance weight per channel.</li>
+<li>Weighted sum of the feature maps, then ReLU (keep only positive evidence) → a 7×7 heat-map.</li>
+<li>Upscale to 224×224 and overlay with the “jet” colour map (red = important).</li>
+</ol>
+<p>Why last conv layer? It has the most high-level meaning and still keeps spatial (where) information; after pooling, location is lost.</p>
+
+<h3 id="g38">3.8 Classical ML: features, PCA, LR, KNN, SVM, RF, CV, grid search</h3>
+<ul>
+<li><b>Hand-crafted features</b> (instead of learning them): <i>HSV colour histogram</i> (how much of each hue/saturation/brightness → purple stain), <i>colour stats</i> (mean/std/min of R,G,B inside the cell → a dark spot lowers the minimum), <i>HOG — Histogram of Oriented Gradients</i> (divide image into 8×8 cells, histogram of edge directions in each → shape/texture). Total {{ R.classical.n_features|comma }} numbers per image.</li>
+<li><b>StandardScaler:</b> make each feature mean 0, std 1 so large-valued features don’t dominate (essential for KNN, SVM, LR and PCA).</li>
+<li><b>PCA (Principal Component Analysis):</b> finds new axes (combinations of features) ordered by how much variance they explain, and keeps the top ones. We keep 95% of the variance → {{ R.classical.pca_components_95 }} components. Reduces dimensions and noise and speeds up training.</li>
+<li><b>Logistic Regression:</b> linear model + sigmoid → probability. Draws a straight line (hyperplane) between classes. Test {{ lr.accuracy|pct }}.</li>
+<li><b>KNN:</b> label a point by majority vote of its k=7 nearest training points. No training, slow prediction. Fails here ({{ knn.accuracy|pct }}) because in {{ R.classical.pca_components_95 }} dimensions all points are roughly equally far apart — the <b>curse of dimensionality</b>.</li>
+<li><b>SVM (RBF kernel):</b> finds the boundary with the largest margin between classes; the RBF kernel lets that boundary be curved. <b>C</b> = how much to punish training errors (big C → fits training data harder); <b>γ (gamma)</b> = how far one point’s influence reaches (big γ → wiggly boundary).</li>
+<li><b>Random Forest:</b> many decision trees, each trained on a random sample of data and features; final answer = majority vote. Robust, little tuning. Test {{ rf.accuracy|pct }}.</li>
+<li><b>K-fold cross-validation (5-fold):</b> split training data into 5 parts; train on 4, validate on 1; repeat 5 times; average. Gives a more reliable estimate than one split, plus a standard deviation.</li>
+<li><b>GridSearchCV:</b> try every combination of hyper-parameters in a grid (here C ∈ {1,10,30} × γ ∈ {scale, 0.001, 0.0003}), cross-validate each, keep the best. Best: C={{ R.classical.svm_grid_search.best_C }}, γ={{ R.classical.svm_grid_search.best_gamma }}.</li>
+<li><b>Pipeline:</b> scaler + PCA + classifier wrapped together so in cross-validation they are fitted only on the training folds — otherwise information leaks from the validation fold.</li>
+</ul>
+
+<h3 id="g39">3.9 Data leakage</h3>
+<p><b>Leakage</b> = information from the test set sneaks into training, making results look better than they really are. Here: one patient’s slide gives dozens of cells, all with the same stain colour, lighting and parasite strain. A random split puts some of these “sibling” cells in training and others in test, so the model partly recognises the <i>slide</i>. The fix is a <b>group split</b>: all cells of a patient go into exactly one split (<code>StratifiedGroupKFold</code> with the patient ID as the group). Our result: {{ R.acc|pct }} (random) vs {{ P.accuracy|pct }} (patient-level) — a difference of only {{ gap|abs|round(2) }} percentage points. So on this dataset leakage turned out to be negligible: the model really learned the parasite, not the slide. <b>The point of the experiment is that we checked</b> — before running it we could not know.</p>
+
+<h3 id="g310">3.10 Quantization</h3>
+<p>Store weights as 8-bit integers instead of 32-bit floats → ~4× smaller for those layers. <b>Dynamic</b> quantization converts only <code>nn.Linear</code> layers and quantizes activations on the fly. Our model: −{{ R.size_red }}% size, but speed-up {{ R.speedup }}× (not faster) because convolutions — 99%+ of the work — stay in float32, and on-the-fly quantization adds overhead. Real speed-ups need static quantization / QAT / ONNX Runtime.</p>
+
+<!-- =============================== 4 =============================== -->
+<h2 id="g4">4. The files in the project</h2>
+<table>
+<tr><th>File / folder</th><th>What it is</th></tr>
+<tr><td><code>malaria_model.ipynb</code></td><td>The main notebook: EDA → preprocessing → model → training → evaluation → Grad-CAM → quantization. Produces <code>best_model.pth</code> and the figures.</td></tr>
+<tr><td><code>best_model.pth</code></td><td>The trained weights (~12 MB). Loaded by the web app.</td></tr>
+<tr><td><code>app.py</code></td><td>FastAPI web server: <code>GET /</code> (web page) and <code>POST /predict</code> (prediction + Grad-CAM).</td></tr>
+<tr><td><code>templates/index.html</code></td><td>The single-page frontend (HTML/CSS/JavaScript): drag-and-drop upload, result badge, confidence bar, heat-map.</td></tr>
+<tr><td><code>experiments/classical_ml_baseline.py</code></td><td>Experiment 2: HSV + HOG features, PCA, LR/KNN/SVM/RF, 5-fold CV, grid search.</td></tr>
+<tr><td><code>experiments/patient_level_split.py</code></td><td>Experiment 3: same CNN, but patient-level split (leakage check).</td></tr>
+<tr><td><code>experiments/results/</code></td><td>JSON results of the experiments (and cached features).</td></tr>
+<tr><td><code>docs/assets/</code></td><td>All figures (training curves, confusion matrix, ROC, Grad-CAM, comparisons…).</td></tr>
+<tr><td><code>report/</code></td><td>Scripts that build the two PDFs from the real results.</td></tr>
+<tr><td><code>cell_images/</code></td><td>The dataset (not in git — too big). <code>Parasitized/</code> and <code>Uninfected/</code>.</td></tr>
+<tr><td><code>pyproject.toml</code>, <code>uv.lock</code></td><td>Dependencies for the <b>uv</b> package manager (with CUDA PyTorch).</td></tr>
+<tr><td><code>requirements.txt</code>, <code>render.yaml</code></td><td>For cloud deployment on Render.com (CPU PyTorch).</td></tr>
+</table>
+
+<!-- =============================== 5 =============================== -->
+<h2 id="g5">5. Notebook walkthrough, section by section</h2>
+<h3>Section 1 — Domain introduction</h3>
+<p>Markdown explaining malaria and microscopy, plus a matplotlib-drawn pipeline diagram. No ML here — but it is what the “domain understanding” marks are for.</p>
+
+<h3>Section 2 — EDA</h3>
+<ul>
+<li>Walks <code>cell_images/</code> with <code>os.walk</code>, counts images per class ({{ R.n_para|comma }} each → ratio 1.000 → balanced).</li>
+<li>Shows sample images of each class.</li>
+<li>Plots RGB pixel histograms per class → heavy overlap → a simple colour threshold won’t work.</li>
+<li>Image size analysis: {{ R.unique_sizes|comma }} different sizes; width {{ R.width_min }}–{{ R.width_max }} px (mean {{ R.width_mean }}). So everything is resized to 224×224 (mostly <i>upscaled</i>).</li>
+</ul>
+
+<h3>Section 3 — Preprocessing</h3>
+<pre><span class="c"># training transform (with augmentation)</span>
+train_transform = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.RandomHorizontalFlip(p=0.5),
+    transforms.RandomVerticalFlip(p=0.5),
+    transforms.RandomRotation(15),
+    transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.1),
+    transforms.ToTensor(),                     <span class="c"># 0-255 → 0.0-1.0, HWC → CHW</span>
+    transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD)])</pre>
+<ul>
+<li><code>MalariaDataset</code> — a custom PyTorch <code>Dataset</code>: given lists of paths and labels, <code>__getitem__</code> opens image <i>i</i>, converts to RGB, applies the transform, returns (tensor, label). Custom instead of <code>ImageFolder</code> so we can split the file list with sklearn first.</li>
+<li>Labels: <b>0 = Parasitized, 1 = Uninfected</b> (alphabetical order of folders).</li>
+<li>Split: <code>train_test_split</code> twice (70/30, then 30 → 15/15) with <code>stratify</code>. Result {{ R.n_train|comma }} / {{ R.n_val|comma }} / {{ R.n_test|comma }}.</li>
+<li><code>DataLoader</code> — batches of 64, shuffles training data each epoch. <code>num_workers=0</code> inside Jupyter on Windows (multi-process loading can hang there).</li>
+</ul>
+
+<h3>Section 4 — Model</h3>
+<pre>model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V1)
+for param in model.parameters():
+    param.requires_grad = False                <span class="c"># freeze backbone</span>
+model.classifier = nn.Sequential(              <span class="c"># replace 1000-class head</span>
+    nn.Linear(1280, 512), nn.ReLU(), nn.Dropout(0.5),
+    nn.Linear(512, 256),  nn.ReLU(), nn.Dropout(0.3),
+    nn.Linear(256, 2))</pre>
+<p>Total {{ R.total_params|comma }} parameters; {{ R.head_params|comma }} trainable in Phase 1. A dummy forward pass checks the output shape is [1, 2].</p>
+
+<h3>Section 5 — Training</h3>
+<p><code>train_model()</code> loops over epochs. Each epoch: <b>train</b> (<code>model.train()</code>, for each batch: zero grads → forward under <code>autocast</code> → loss → <code>scaler.scale(loss).backward()</code> → <code>scaler.step(optimizer)</code>) then <b>validate</b> (<code>model.eval()</code>, <code>torch.no_grad()</code>, accumulate loss/accuracy). If validation accuracy is the best so far → <code>torch.save(model.state_dict(), 'best_model.pth')</code>. Finally reloads the best weights.</p>
+<pre><span class="c"># Phase 2: unfreeze the last 5 feature blocks</span>
+for i in range(-5, 0):
+    for param in model.features[i].parameters():
+        param.requires_grad = True
+optimizer_phase2 = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()),
+                                    lr=5e-5, weight_decay=1e-4)
+scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer_phase2, mode='min',
+                                                       factor=0.5, patience=3)</pre>
+
+<h3>Section 6 — Evaluation</h3>
+<p>Rebuilds the architecture, loads <code>best_model.pth</code>, runs the whole test set, collects predictions and softmax probabilities, then: accuracy / precision / recall / F1 (sklearn), <code>classification_report</code>, confusion-matrix heat-map, ROC curve + AUC, and examples of correct and wrong predictions.</p>
+<pre><span class="c"># 0 = Parasitized is the positive class, so read the matrix explicitly</span>
+tp = cm[0, 0]; fn = cm[0, 1]; fp = cm[1, 0]; tn = cm[1, 1]
+fpr, tpr, _ = roc_curve(all_true, all_probs[:, 0], pos_label=0)</pre>
+
+<h3>Section 7 — Grad-CAM</h3>
+<pre>cam = GradCAM(model=eval_model, target_layers=[eval_model.features[-1][0]])
+grayscale_cam = cam(input_tensor=x, targets=[ClassifierOutputTarget(pred_class)])
+overlay = show_cam_on_image(img_float, grayscale_cam[0], use_rgb=True, image_weight=0.6)</pre>
+<p>Done for 5 parasitized + 5 uninfected test cells; saved as <code>docs/assets/gradcam_results.png</code>.</p>
+
+<h3>Section 8 — Quantization</h3>
+<p><code>torch.ao.quantization.quantize_dynamic(model_cpu, {nn.Linear}, dtype=torch.qint8)</code>, then compares file size and CPU time for 100 images. See 3.10 for why it’s smaller but not faster.</p>
+
+<!-- =============================== 6 =============================== -->
+<h2 id="g6">6. The experiment scripts</h2>
+<h3>Experiment 2 — <code>experiments/classical_ml_baseline.py</code></h3>
+<ol>
+<li>Lists files exactly like the notebook and makes the <b>same</b> 70/15/15 split (same seed), so the test set is identical → fair comparison. Train + val are combined for training (CV replaces the validation set).</li>
+<li><code>extract_features()</code>: read with OpenCV, resize to 64×64, HSV histogram (48) + colour stats (9) + HOG (1764) = 1821 features. Cached in <code>experiments/results/*.npy</code>.</li>
+<li>PCA on scaled features → plot of cumulative explained variance → {{ R.classical.pca_components_95 }} components for 95%.</li>
+<li>Four <code>Pipeline(StandardScaler → PCA(0.95) → classifier)</code> models; 5-fold <code>StratifiedKFold</code> CV with <code>cross_val_score</code>.</li>
+<li><code>GridSearchCV</code> on the SVM (C, γ) using a 6,000-image subset to keep it fast, then a tuned SVM is added.</li>
+<li>Each model is fitted on all training data and evaluated on the test set → JSON + two figures.</li>
+</ol>
+<p>Takes about 5–10 minutes on a laptop CPU (the SVM is the slow part).</p>
+<h3>Experiment 3 — <code>experiments/patient_level_split.py</code></h3>
+<ol>
+<li>Extracts the patient ID from each filename: <code>re.split(r"_?thinF", fname)[0]</code> → e.g. <code>C39P4</code>. {{ R.patient.split.train.patients + R.patient.split.val.patients + R.patient.split.test.patients }} groups.</li>
+<li><code>StratifiedGroupKFold(n_splits=7)</code> → one fold (~15%) becomes test; repeat on the rest with 6 folds → validation. Asserts that <b>no patient is in both train and test</b>.</li>
+<li>Trains the identical model with the identical 8+7-epoch recipe (DataLoader with 4 workers since it’s a script, not a notebook).</li>
+<li>Evaluates on the unseen-patient test set → JSON + confusion matrix figure.</li>
+</ol>
+<p>Takes ~20–30 minutes on the RTX 4070 laptop GPU.</p>
+
+<!-- =============================== 7 =============================== -->
+<h2 id="g7">7. The web app: app.py and index.html</h2>
+<div class="flow"><div>Browser: drop image</div><span>→</span><div>JS <code>fetch('/predict')</code> (multipart form)</div><span>→</span><div>FastAPI validates file</div><span>→</span><div>PIL open → RGB → resize 224 → normalise</div><span>→</span><div>model → softmax → label + confidence</div><span>→</span><div>Grad-CAM overlay → base64 PNG</div><span>→</span><div>JSON back → JS shows badge, bar, heat-map</div></div>
+<ul>
+<li><b>Lifespan:</b> <code>@asynccontextmanager async def lifespan(app)</code> runs once at server start → loads the model and builds the GradCAM object, so each request doesn’t reload 12 MB. If <code>best_model.pth</code> is missing, the server still starts and <code>/predict</code> returns HTTP 503 with a helpful message.</li>
+<li><b>Same preprocessing as test time:</b> <code>Resize((224,224)) → ToTensor() → Normalize(ImageNet)</code>, no augmentation. If this differed from training, predictions would be wrong (“training–serving skew”).</li>
+<li><b>Error handling:</b> non-image content type → 400; empty file → 400; unreadable image → 400; unexpected failure → 500.</li>
+<li><b>Response:</b> <code>{"label": "Parasitized", "confidence": 0.9876, "gradcam_image": "&lt;base64&gt;"}</code>.</li>
+<li><b>CORS middleware</b> allows calls from other origins (handy during development).</li>
+<li><b>Frontend</b> (<code>templates/index.html</code>): plain HTML/CSS/JS, dark theme, drag-and-drop zone, preview, “Analyse Cell” button, then shows INFECTED (red) / HEALTHY (green) badge, confidence bar, Grad-CAM image and an explanation sentence.</li>
+<li><b>Deployment:</b> <code>render.yaml</code> tells Render.com to <code>pip install -r requirements.txt</code> (CPU-only PyTorch) and run <code>uvicorn app:app --host 0.0.0.0 --port $PORT</code>.</li>
+</ul>
+
+<!-- =============================== 8 =============================== -->
+<h2 id="g8" class="pb">8. How to run everything</h2>
+<div class="box"><b class="t">One-time setup (already done on your laptop)</b>
+1. Install <b>uv</b> (Python package manager). 2. In the project folder run <code>uv sync</code> — creates <code>.venv</code> with CUDA PyTorch and everything else. 3. Dataset: download “Cell Images for Detecting Malaria” from Kaggle and extract so you have <code>cell_images/Parasitized</code> and <code>cell_images/Uninfected</code> in the project folder. (Your copy came from <code>Downloads/archive.zip</code>.)</div>
+<p>Open PowerShell <b>in the project folder</b> (<code>…\CODES\malaria\Malaria-detection</code>) and run:</p>
+<h4>A. The web app (the demo — do this in the viva)</h4>
+<pre>uv run uvicorn app:app --host 127.0.0.1 --port 8000</pre>
+<p>Wait for <code>Model loaded on cuda from 'best_model.pth'</code> and <code>Uvicorn running on http://127.0.0.1:8000</code>. Open <b>http://127.0.0.1:8000</b> in a browser, drag in any image from <code>cell_images/Parasitized</code> or <code>cell_images/Uninfected</code>, click <b>Analyse Cell</b>. Stop the server with <b>Ctrl + C</b>.</p>
+<h4>B. The notebook (to show code and outputs)</h4>
+<pre>uv run jupyter lab malaria_model.ipynb</pre>
+<p>Opens in the browser with all outputs already saved — <b>you do not need to re-run it in the viva</b>; just scroll and explain. Re-running all cells (Kernel → Restart &amp; Run All) retrains the model: ~35 minutes on your GPU, and it overwrites <code>best_model.pth</code>.</p>
+<h4>C. The experiments (optional — results are already saved)</h4>
+<pre>uv run python experiments/classical_ml_baseline.py     <span class="c"># ~5-10 min, CPU</span>
+uv run python experiments/patient_level_split.py       <span class="c"># ~20-30 min, GPU</span></pre>
+<h4>D. Re-build the two PDFs (after changing results or the cover details)</h4>
+<pre>uv run uvicorn app:app --port 8000          <span class="c"># in one terminal (for the web-app figure)</span>
+uv run python report/make_figures.py
+uv run --no-project --with jinja2 --with pymupdf python report/build_reports.py</pre>
+<p>Faculty name / course name for the cover are at the top of <code>report/build_reports.py</code> (<code>FACULTY</code>, <code>COURSE</code>).</p>
+<div class="box warn"><b class="t">Before the viva — checklist</b>
+☐ Laptop charged, project folder open in VS Code / File Explorer. ☐ Start the web app <i>before</i> you are called (the first start takes ~10 s). ☐ Browser tab open on http://127.0.0.1:8000. ☐ Keep 2 parasitized + 2 uninfected images ready on the Desktop for drag-and-drop. ☐ Notebook open in Jupyter, scrolled to the top. ☐ Report PDF open. ☐ No internet needed — everything runs locally.</div>
+
+<!-- =============================== 9 =============================== -->
+<h2 id="g9">9. Results and how to read them</h2>
+<table>
+<tr><th>Approach</th><th>Split</th><th>Accuracy</th><th>Sensitivity</th><th>AUC</th></tr>
+<tr><td>KNN (k=7)</td><td>random</td><td>{{ knn.accuracy|pct }}</td><td>{{ knn.recall_parasitized|pct }}</td><td>{{ knn.auc|f4 }}</td></tr>
+<tr><td>Logistic Regression</td><td>random</td><td>{{ lr.accuracy|pct }}</td><td>{{ lr.recall_parasitized|pct }}</td><td>{{ lr.auc|f4 }}</td></tr>
+<tr><td>Random Forest</td><td>random</td><td>{{ rf.accuracy|pct }}</td><td>{{ rf.recall_parasitized|pct }}</td><td>{{ rf.auc|f4 }}</td></tr>
+<tr><td>{{ bc.model }}</td><td>random</td><td>{{ bc.accuracy|pct }}</td><td>{{ bc.recall_parasitized|pct }}</td><td>{{ bc.auc|f4 }}</td></tr>
+<tr><td>MobileNetV2</td><td>patient-level</td><td>{{ P.accuracy|pct }}</td><td>{{ P.recall_parasitized|pct }}</td><td>{{ P.auc|f4 }}</td></tr>
+<tr class="hl"><td>MobileNetV2 (deployed)</td><td>random</td><td>{{ R.acc|pct }}</td><td>{{ sens|pct }}</td><td>{{ R.auc|f4 }}</td></tr>
+</table>
+<figure><img src="{{ fig }}/model_comparison.png" style="width:80%"></figure>
+<ul>
+<li><b>Training curves:</b> Phase 1 plateaus ~{{ (R.epochs[7].val_acc*100)|round(0)|int }}%; Phase 2 jumps immediately → fine-tuning matters. Train and val curves close → no overfitting. Best val {{ R.best_val_acc|pct }} at epoch {{ R.best_epoch }}.</li>
+<li><b>Confusion matrix:</b> {{ R.fn }} infected cells missed, {{ R.fp }} false alarms, out of {{ R.n_test|comma }}. Look at the errors below — some are probably <b>wrong labels</b> in the dataset (a “Parasitized” cell with no parasite; an “Uninfected” cell with an obvious purple inclusion). This is a great point to raise in the viva.</li>
+<li><b>Grad-CAM:</b> red regions sit on the purple parasite inclusions → model is right for the right reason.</li>
+</ul>
+<figure><img src="{{ fig }}/misclassified.png" style="width:100%"><figcaption>Misclassified test cells. Top row: labelled Parasitized, predicted Uninfected. Bottom row: labelled Uninfected, predicted Parasitized. P(para) = model’s probability of infection.</figcaption></figure>
+<ul>
+<li><b>Classical vs CNN:</b> CNN is {{ ((R.acc - bc.accuracy)*100)|round(1) }} points better than the best classical model — justifies deep learning.</li>
+<li><b>Patient-level:</b> {{ gap|abs|round(2) }}-point difference vs random split → {% if gap > 0.3 %}some optimism from leakage; {{ P.accuracy|pct }} is the realistic number for new patients{% else %}leakage barely matters here; the model generalises to new patients{% endif %}.</li>
+</ul>
+
+<!-- =============================== 10 =============================== -->
+<h2 id="g10">10. What was fixed and why</h2>
+<p>Know these — examiners like it when you can say “we found and fixed this”.</p>
+<table>
+<tr><th>Problem found</th><th>Fix</th></tr>
+<tr><td><b>Confusion-matrix bug.</b> The code used <code>tn, fp, fn, tp = cm.ravel()</code>, which assumes class 1 is “positive”. But class 1 is <i>Uninfected</i>. So the printout swapped the numbers and under-reported missed infections.</td><td>Read the matrix explicitly with Parasitized (0) as positive; also print sensitivity and specificity.</td></tr>
+<tr><td>ROC curve was computed for “Uninfected” as positive.</td><td>Use <code>all_probs[:, 0]</code> with <code>pos_label=0</code> — the curve now means “detecting infection”. (AUC value is the same either way for 2 classes.)</td></tr>
+<tr><td>Notebook saved figures to <code>docs/assets/</code> but never created the folder (crash on a fresh clone), and the README pointed to images that were in the root.</td><td><code>os.makedirs('docs/assets', exist_ok=True)</code>; moved the images; fixed README.</td></tr>
+<tr><td>README described the head as 1280→256→2 with Dropout 0.4; code is 1280→512→256→2.</td><td>README corrected. Name unified to “MalariaVision”.</td></tr>
+<tr><td>Quantization text claimed a 1280×256 head (~328K params) and “5–15% reduction”; measured result was −19% size and <i>slower</i>.</td><td>Rewrote the explanation to match the real numbers and the real head.</td></tr>
+<tr><td>EDA text said “median size is close to 224 px”; actual mean ≈ {{ R.width_mean }} px.</td><td>Corrected — images are mostly upscaled.</td></tr>
+<tr><td>Deprecated <code>torch.quantization</code> API warning.</td><td>Switched to <code>torch.ao.quantization</code>.</td></tr>
+<tr><td>No check for data leakage; no classical baseline.</td><td>Added Experiments 2 and 3.</td></tr>
+</table>
+
+<!-- =============================== 11 =============================== -->
+<h2 id="g11" class="pb">11. Presenting in the viva</h2>
+<p>Suggested 8–10 minute flow. Split it so <b>both</b> of you speak and both can answer anything — examiners often ask the person who did <i>not</i> present a part.</p>
+<table>
+<tr><th>Time</th><th>Who</th><th>What to show / say</th></tr>
+<tr><td>0:00–1:00</td><td>Aksh</td><td>Problem &amp; motivation (Section 2 of this guide). Show a parasitized and an uninfected image side by side.</td></tr>
+<tr><td>1:00–2:30</td><td>Chinmay</td><td>Dataset &amp; EDA: 27,558 images, balanced, variable sizes, colour overlap. Show notebook Section 2 plots.</td></tr>
+<tr><td>2:30–4:30</td><td>Aksh</td><td>Preprocessing, augmentation, split; MobileNetV2 + transfer learning; 2-phase training. Show training curves and point at the jump at epoch 9.</td></tr>
+<tr><td>4:30–6:00</td><td>Chinmay</td><td>Results: metrics table, confusion matrix (stress sensitivity / false negatives), ROC-AUC, Grad-CAM.</td></tr>
+<tr><td>6:00–7:30</td><td>Aksh</td><td>Extra experiments: classical ML comparison (and why KNN fails), patient-level split (leakage), quantization trade-off.</td></tr>
+<tr><td>7:30–9:00</td><td>Chinmay</td><td><b>Live demo</b>: upload a parasitized cell → INFECTED + heat-map; upload an uninfected cell → HEALTHY. Explain the request flow.</td></tr>
+<tr><td>9:00–10:00</td><td>Both</td><td>Limitations &amp; future work; conclusion; invite questions.</td></tr>
+</table>
+<div class="box key"><b class="t">Tips</b>
+• Start with the demo if the examiner seems impatient — it grabs attention. • Always say <i>why</i> (“we froze the backbone because…”). • Say numbers with meaning: “{{ (sens*100)|round(1) }}% sensitivity — out of 100 infected cells we catch about {{ (sens*100)|round|int }}”. • If you don’t know, say how you would find out — don’t bluff. • Mention honesty points: leakage check, quantization didn’t speed up, single-hospital data.</div>
+
+<!-- =============================== 12 =============================== -->
+<h2 id="g12">12. Viva questions and answers</h2>
+<h3>About the problem and data</h3>
+<div class="qa"><div class="q">Why is this a classification problem and not regression or clustering?</div><div class="a">Each image has a known category label (Parasitized/Uninfected) and we predict that category — supervised classification. Clustering is for unlabelled data; regression predicts a continuous value.</div></div>
+<div class="qa"><div class="q">Is the dataset balanced? Why does it matter?</div><div class="a">Yes, exactly {{ R.n_para|comma }} per class. With imbalance, a model could get high accuracy by always predicting the majority class; then we’d need class weights, resampling, or metrics like F1/AUC instead of accuracy.</div></div>
+<div class="qa"><div class="q">Why resize all images to 224×224?</div><div class="a">A CNN with a fixed classifier needs a fixed input size, and MobileNetV2 was pre-trained on 224×224 ImageNet images, so its filters work best at that scale. Our cells average ~{{ R.width_mean }} px, so they are up-sampled.</div></div>
+<div class="qa"><div class="q">Why normalise with ImageNet mean and std?</div><div class="a">The pre-trained weights were learned on inputs normalised that way. Feeding differently-scaled inputs would shift all activations and hurt transfer.</div></div>
+<div class="qa"><div class="q">Why augmentation, and why not on the test set?</div><div class="a">It creates realistic variations (orientation, staining) so the model generalises and overfits less. The test set must represent real, unaltered inputs; augmenting it would change what we are measuring.</div></div>
+<div class="qa"><div class="q">Why a validation set as well as a test set?</div><div class="a">Validation is used repeatedly to choose the best epoch and settings, so it becomes slightly “used”. The test set is touched once at the end for an unbiased estimate.</div></div>
+<h3>About the model</h3>
+<div class="qa"><div class="q">Why MobileNetV2 and not ResNet / VGG / a custom CNN?</div><div class="a">It is small (~3M params vs 25M for ResNet-50, 138M for VGG-16), fast on CPU for deployment, and still very accurate thanks to depthwise separable convolutions and inverted residuals. A custom CNN from scratch on 19K images would overfit more and train longer.</div></div>
+<div class="qa"><div class="q">What is transfer learning?</div><div class="a">Re-using a model trained on a large dataset (ImageNet) as the starting point for a new task. Generic features (edges, colours, textures) transfer; we only retrain the task-specific parts.</div></div>
+<div class="qa"><div class="q">Why two phases? Why not fine-tune everything from the start?</div><div class="a">The new head starts random and produces large gradients; if the backbone were trainable they would damage the pre-trained weights. So first we train only the head, then unfreeze the last 5 blocks with a 20× smaller learning rate.</div></div>
+<div class="qa"><div class="q">Why unfreeze only the last 5 blocks?</div><div class="a">Early layers detect universal features (edges) that don’t need changing; later layers are more task-specific. Unfreezing only the top saves compute and reduces overfitting/forgetting.</div></div>
+<div class="qa"><div class="q">What is a depthwise separable convolution?</div><div class="a">A standard convolution split in two: a depthwise conv (one 3×3 filter per input channel) and a pointwise 1×1 conv that mixes channels. ~8–9× fewer computations.</div></div>
+<div class="qa"><div class="q">What does Dropout do? Is it active at test time?</div><div class="a">Randomly zeroes a fraction of neurons during training to prevent co-adaptation and overfitting. It is disabled at test time by <code>model.eval()</code>.</div></div>
+<div class="qa"><div class="q">Why softmax with 2 outputs instead of sigmoid with 1?</div><div class="a">Both work for binary problems. 2-class softmax + cross-entropy is equivalent to sigmoid + binary cross-entropy; we used it because it generalises to more classes and gives probabilities for both classes directly.</div></div>
+<div class="qa"><div class="q">What loss and optimiser did you use and why?</div><div class="a">Cross-entropy (standard for classification, penalises confident mistakes). Adam (adaptive learning rates, fast convergence, little tuning), with weight decay 1e-4 for regularisation.</div></div>
+<div class="qa"><div class="q">What is the learning rate scheduler for?</div><div class="a">ReduceLROnPlateau halves the learning rate if validation loss hasn’t improved for 3 epochs, allowing finer steps near a minimum.</div></div>
+<div class="qa"><div class="q">How do you prevent overfitting?</div><div class="a">Transfer learning, freezing most of the backbone, dropout, weight decay, augmentation, and choosing the best epoch by validation accuracy. The train/val curves stay close, confirming it.</div></div>
+<div class="qa"><div class="q">What is an epoch / batch / iteration?</div><div class="a">Batch = 64 images processed together; iteration = one weight update on one batch; epoch = one full pass over the training set (~302 iterations).</div></div>
+<div class="qa"><div class="q">What is mixed precision (AMP)?</div><div class="a">Running most operations in 16-bit floats on GPU Tensor Cores for speed and memory, keeping sensitive ones in 32-bit. A GradScaler multiplies the loss to stop small gradients underflowing to zero.</div></div>
+<h3>About evaluation</h3>
+<div class="qa"><div class="q">Which metric matters most here and why?</div><div class="a">Sensitivity (recall of Parasitized), because a false negative means a sick patient is told they’re healthy. Ours is {{ sens|pct }}.</div></div>
+<div class="qa"><div class="q">Explain precision vs recall with your numbers.</div><div class="a">Precision {{ R.Parasitized_p|f4 }}: when we say “infected”, we’re right {{ (R.Parasitized_p*100)|round(1) }}% of the time. Recall {{ R.Parasitized_r|f4 }}: we catch {{ (R.Parasitized_r*100)|round(1) }}% of infected cells.</div></div>
+<div class="qa"><div class="q">What is ROC-AUC? What does {{ R.auc|round(3) }} mean?</div><div class="a">The ROC curve plots sensitivity against false-positive rate for all thresholds; AUC is the area under it. {{ R.auc|round(3) }} means a random infected cell gets a higher infection score than a random healthy cell {{ (R.auc*100)|round(1) }}% of the time.</div></div>
+<div class="qa"><div class="q">How would you increase sensitivity?</div><div class="a">Lower the decision threshold for Parasitized (e.g. predict infected if P &gt; 0.3), use class-weighted loss, or more data on hard cases — at the cost of more false alarms.</div></div>
+<div class="qa"><div class="q">What kinds of cells does the model get wrong?</div><div class="a">We looked (figure in Section 9). Several cells labelled Parasitized that it “missed” show no visible parasite at all, and two cells labelled Uninfected that it flagged at 99–100% clearly contain a purple inclusion — these look like <b>labelling errors in the dataset</b>, so the model was arguably right. The rest are hard cases: a faint streak of stain at the edge of the cell, unusual bluish staining, or odd cell shapes from bad segmentation.</div></div>
+<div class="qa"><div class="q">Is {{ (R.acc*100)|round(1) }}% accuracy trustworthy?</div><div class="a">For new cells from the same patients, yes. For new patients, our patient-level split gives {{ P.accuracy|pct }}, which is the more honest figure. External hospitals were not tested — that’s a limitation.</div></div>
+<h3>About the extra experiments</h3>
+<div class="qa"><div class="q">What is data leakage and how did you check for it?</div><div class="a">When test information leaks into training and inflates results. Cells from the same patient share stain/lighting, so a random split leaks. We grouped by the patient ID in the filename and used StratifiedGroupKFold so no patient appears in both train and test.</div></div>
+<div class="qa"><div class="q">Why compare with classical ML at all?</div><div class="a">To justify using deep learning. If an SVM on simple features did as well, the CNN’s complexity wouldn’t be needed. Best classical: {{ bc.accuracy|pct }} vs CNN {{ R.acc|pct }}.</div></div>
+<div class="qa"><div class="q">What is HOG?</div><div class="a">Histogram of Oriented Gradients: compute edge direction and strength at every pixel, then make a histogram of directions in each small cell (8×8), normalised over blocks. Describes shape/texture.</div></div>
+<div class="qa"><div class="q">What is PCA and why use it?</div><div class="a">An unsupervised technique that rotates the data onto orthogonal axes of maximum variance; keeping the top components reduces dimensions (1821 → {{ R.classical.pca_components_95 }}) while keeping 95% of the variance — faster training, less noise.</div></div>
+<div class="qa"><div class="q">Why did KNN perform so badly?</div><div class="a">Curse of dimensionality: in hundreds of dimensions, distances between points become nearly equal, so the “nearest” neighbours are not truly similar. KNN also has no feature weighting — every dimension counts equally.</div></div>
+<div class="qa"><div class="q">What do C and gamma do in an SVM?</div><div class="a">C trades margin width against training errors (high C = fewer training errors, risk of overfitting). Gamma sets how far a single training point’s influence reaches in the RBF kernel (high gamma = very local, wiggly boundary).</div></div>
+<div class="qa"><div class="q">What is k-fold cross-validation?</div><div class="a">Split training data into k parts; train on k−1, validate on the remaining one; rotate k times; average the scores. More reliable than one split and gives a variance estimate.</div></div>
+<div class="qa"><div class="q">Why put the scaler and PCA inside a Pipeline?</div><div class="a">So during cross-validation they are fitted only on the training folds. Fitting them on all data first would leak validation-fold statistics.</div></div>
+<div class="qa"><div class="q">Why didn’t quantization speed the model up?</div><div class="a">Dynamic quantization only converts Linear layers; 99%+ of MobileNetV2’s computation is in convolutions which stay FP32, and quantizing activations at run time adds overhead. Size still fell by {{ R.size_red }}%.</div></div>
+<h3>About Grad-CAM and deployment</h3>
+<div class="qa"><div class="q">How does Grad-CAM work?</div><div class="a">Take gradients of the predicted class score w.r.t. the last conv layer’s feature maps, average them per channel to get weights, take the weighted sum of the maps, apply ReLU, upsample and overlay.</div></div>
+<div class="qa"><div class="q">Why is explainability important here?</div><div class="a">Doctors won’t trust a black box. Grad-CAM shows the model looks at the parasite, not artefacts, and lets a human quickly verify each flagged cell.</div></div>
+<div class="qa"><div class="q">Explain what happens when I upload an image in the web app.</div><div class="a">JavaScript posts the file to <code>/predict</code>; FastAPI validates it, PIL converts to RGB, it is resized and normalised exactly like test data, the model outputs logits → softmax → label and confidence, Grad-CAM produces an overlay which is base64-encoded, and the JSON response is rendered by the page.</div></div>
+<div class="qa"><div class="q">Why load the model in the lifespan function?</div><div class="a">So it is loaded once at start-up and kept in memory, not reloaded for each request (which would be slow).</div></div>
+<div class="qa"><div class="q">What happens if someone uploads a non-cell image, like a cat?</div><div class="a">The model will still output one of the two classes — it has no “unknown” option. That is a known limitation; a fix would be an out-of-distribution detector or a confidence threshold.</div></div>
+<div class="qa"><div class="q">What would you do next?</div><div class="a">Automatic cell segmentation from whole slides, per-patient parasitaemia, external validation on other hospitals/species, threshold calibration for higher sensitivity, ONNX/static quantization for phones, and stage classification.</div></div>
+
+<!-- =============================== 13 =============================== -->
+<h2 id="g13">13. Troubleshooting</h2>
+<table>
+<tr><th>Symptom</th><th>Fix</th></tr>
+<tr><td><code>uv</code> not recognised</td><td>Use <code>.venv\Scripts\python.exe -m uvicorn app:app --port 8000</code> instead, or reinstall uv.</td></tr>
+<tr><td>Port 8000 already in use</td><td>A server is already running (close its terminal) or use <code>--port 8001</code> and open that URL.</td></tr>
+<tr><td>Web page says “Model not loaded”</td><td><code>best_model.pth</code> is missing from the project folder — run from the project folder, or retrain with the notebook.</td></tr>
+<tr><td>Notebook: <code>FileNotFoundError: cell_images</code></td><td>Extract the dataset into the project folder so <code>cell_images/Parasitized</code> exists.</td></tr>
+<tr><td>Training very slow / “Using device: cpu”</td><td>The CUDA build of PyTorch isn’t installed — run <code>uv sync</code> (pyproject pins the cu128 build).</td></tr>
+<tr><td>Jupyter kernel hangs at the DataLoader</td><td>Keep <code>num_workers=0</code> in notebooks on Windows (already set).</td></tr>
+</table>
+</body></html>
